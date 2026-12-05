@@ -111,7 +111,7 @@ export function renderBoard(el, v, room) {
       else handPart = `<div class="backs">${tileHTML(-1).repeat(st.handCount)}</div>`;
     } else handPart = '<div></div>';
     const kind = room.kinds[s];
-    const tag = kind === 'bot' ? '<span class="ai">電腦</span>' : '';
+    const tag = kind === 'bot' ? '<span class="ai">電腦</span>' : room.autos && room.autos[s] ? '<span class="ai">託管</span>' : '';
     html += `<div class="${cls.join(' ')}" style="transform:rotate(${-90 * r}deg)">
       <div class="label"><span class="w ${st.wind === 0 ? 'dealer' : ''}">${WIND_NAMES[st.wind]}</span>${esc(room.names[s])}${tag}<span class="pts">${v.points[s]}</span></div>
       <div class="stick"></div>
@@ -133,7 +133,9 @@ export function renderMe(actionsEl, handEl, v, ui) {
   const { selected, riichiMode, coarse } = ui;
   let acts = '';
   let allowed = new Set();
-  if (v.play && v.phase === 'play') {
+  if (ui.auto && (v.phase === 'play' || v.phase === 'claim')) {
+    acts = '<span class="info">🤖 託管中，AI 幫你打（按左上「取消託管」接回）</span>';
+  } else if (v.play && v.phase === 'play') {
     const p = v.play;
     allowed = new Set(p.discard);
     if (riichiMode) allowed = new Set(p.discard.filter((id) => p.riichi.includes(kindOf(id))));
@@ -173,6 +175,35 @@ export function renderMe(actionsEl, handEl, v, ui) {
   // 自己的副露放在手牌右邊
   const myMelds = v.seats[v.you].melds.map((m) => meldHTML(m, v.you)).join('');
   handEl.innerHTML = tiles.join('') + (myMelds ? `<div style="width:14px"></div>${myMelds}` : '');
+}
+
+// 工具列
+export function renderTools(el, extra) {
+  if (!extra) { el.innerHTML = ''; return; }
+  let h = `<button data-act="auto" class="${extra.auto ? 'on' : ''}">${extra.auto ? '取消託管' : '託管'}</button>`;
+  if (extra.spectate && extra.isHost) {
+    const sp = { slow: '慢', mid: '中', fast: '快' }[extra.cfg.speed];
+    h += `<button data-act="open" class="${extra.cfg.open ? 'on' : ''}">明牌</button>`;
+    h += `<button data-act="speed">速度：${sp}</button>`;
+  }
+  h += `<button data-act="aipanel">AI 思考</button>`;
+  el.innerHTML = h;
+}
+
+// AI 思考面板
+export function renderAI(el, extra, show) {
+  if (!show || !extra) { el.hidden = true; return; }
+  const log = (extra.aiLog || []).slice().reverse();
+  const body = log.length ? log.map((e) => {
+    let c = '';
+    if (e.cands && e.cands.length > 1) {
+      c = '<div class="cands">' + e.cands.map((x, i) => `<div class="cand ${i === 0 ? 'pick' : ''}">${tileHTML(x.k * 4 + 1)}<span>${x.sh <= 0 ? '聽' : x.sh + '向'}${x.uk != null ? '<br>' + x.uk + '張' : ''}</span></div>`).join('') + '</div>';
+    }
+    const hand = e.hand ? `<div class="ahand">${e.hand.slice().sort((a, b) => a - b).map((id) => tileHTML(id)).join('')}</div>` : '';
+    return `<div class="aent"><div class="ah"><b>${esc(e.name)}</b><span>${esc(e.round)}</span></div><div class="why">${esc(e.why)}</div>${hand}${c}</div>`;
+  }).join('') : '<div class="hint">還沒有 AI 的動作。開「託管」或在單人模式下就能看到電腦每一步的想法。</div>';
+  el.innerHTML = `<div class="aitop"><b>AI 思考</b><span class="hint">候選：向聽／進張數</span><button data-act="aipanel">✕</button></div>${body}`;
+  el.hidden = false;
 }
 
 export function renderResult(el, v, room, isHost) {

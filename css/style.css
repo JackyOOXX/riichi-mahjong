@@ -164,10 +164,35 @@ h2 { font-size: 17px; margin: 0 0 10px; }
 .modal .dl .t { --w: 22px; }
 .modal .btns { display: flex; gap: 10px; justify-content: flex-end; margin-top: 12px; }
 .logbtn { position: fixed; right: 6px; top: 6px; padding: 4px 10px; font-size: 13px; opacity: .8; z-index: 5; }
-.log { position: fixed; right: 6px; top: 40px; width: 230px; max-height: 50vh; overflow: auto; background: rgba(8, 30, 22, .92); border: 1px solid #2c5a46; border-radius: 8px; padding: 8px; font-size: 13px; line-height: 1.5; z-index: 5; }
+.log { position: fixed; left: 6px; top: 40px; width: 230px; max-height: 50vh; overflow: auto; background: rgba(8, 30, 22, .92); border: 1px solid #2c5a46; border-radius: 8px; padding: 8px; font-size: 13px; line-height: 1.5; z-index: 5; }
 .status { position: fixed; left: 6px; top: 6px; font-size: 12px; opacity: .75; z-index: 5; }
 @media (max-height: 500px) {
   .actions { min-height: 34px; }
   .actions button { padding: 4px 12px; font-size: 14px; }
   .hand { margin-top: 10px; min-height: 0; }
+}
+
+/* ---------- 託管／AI 面板 ---------- */
+.tools { position: fixed; left: 6px; top: 6px; display: flex; gap: 6px; z-index: 6; flex-wrap: wrap; max-width: 46vw; }
+.tools button { padding: 4px 10px; font-size: 13px; opacity: .92; }
+.tools button.on { background: #ffd84d; color: #222; border-color: #ffe9a0; }
+.aipanel {
+  position: fixed; right: 6px; top: 40px; bottom: 8px; width: 270px; overflow: auto; z-index: 6;
+  background: rgba(8, 30, 22, .94); border: 1px solid #2c5a46; border-radius: 10px; padding: 8px; font-size: 13px;
+}
+.aitop { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; position: sticky; top: -8px; background: #0a2219; padding: 4px 0; }
+.aitop .hint { flex: 1; font-size: 11px; }
+.aitop button { padding: 0 8px; }
+.aent { border-bottom: 1px solid #23493a; padding: 6px 0; }
+.aent:first-of-type .why { color: #ffe39a; }
+.ah { display: flex; justify-content: space-between; color: #9fc7b3; font-size: 12px; }
+.why { margin: 3px 0; line-height: 1.45; }
+.ahand { display: flex; flex-wrap: wrap; gap: 1px; margin: 3px 0; }
+.ahand .t { --w: 16px; margin: 0; }
+.cands { display: flex; gap: 4px; flex-wrap: wrap; }
+.cand { display: flex; align-items: center; gap: 2px; font-size: 10px; line-height: 1.15; color: #bcd; padding: 2px 3px; border-radius: 4px; }
+.cand.pick { background: rgba(255, 216, 77, .2); color: #ffe39a; }
+.cand .t { --w: 16px; margin: 0; }
+@media (max-width: 900px) {
+  .aipanel { left: 6px; right: 6px; width: auto; top: auto; height: 42dvh; }
 }

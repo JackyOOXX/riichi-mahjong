@@ -1,10 +1,11 @@
 // 房主端的房間控制：座位、電腦代打、計時、把各家視角送出去
 import { Game } from './engine.js';
-import { botAct } from './bot.js';
+import { botThink } from './bot.js';
 
 const BOT_NAMES = ['小林', '小鳥', '小狐'];
 const PLAY_MS = 45000;
 const CLAIM_MS = 15000;
+const SPEED = { slow: 1400, mid: 650, fast: 180 };
 
 export class Room {
   constructor({ hostName, rounds }) {
@@ -15,6 +16,26 @@ export class Room {
     this.timer = null;
     this.deadline = 0;
     this.claimRef = null;
+    this.aiLog = [];
+    this.aiSeq = 0;
+    this.cfg = { open: false, speed: 'mid', think: true };
+  }
+
+  // 只有一位真人時（單人或只剩自己），才允許明牌與看 AI 思考，避免連線對局作弊
+  spectateOK() { return this.humans().length <= 1; }
+  isAuto(s) { const x = this.seats[s]; return x.kind === 'bot' || !!x.auto; }
+  botDelay() { return SPEED[this.cfg.speed] || 650; }
+
+  _think(s) {
+    const g = this.game;
+    const r = botThink(g, s);
+    if (!r) return null;
+    const ent = { seq: ++this.aiSeq, seat: s, name: this.seats[s].name, why: r.why, round: g.roundLabel() };
+    if (r.cands) ent.cands = r.cands.slice(0, 5).map((x) => ({ k: x.k, sh: x.sh, uk: x.uk, safe: x.safe }));
+    if (g.phase === 'play') ent.hand = g.hands[s].slice();
+    this.aiLog.push(ent);
+    if (this.aiLog.length > 40) this.aiLog.shift();
+    return r.a;
   }
 
   setLocalDeliver(fn) { this.seats[0].deliver = fn; }
@@ -75,6 +96,20 @@ export class Room {
 
   action(seat, a) {
     if (!this.game || seat < 0) return;
+    if (a && a.type === 'auto') {
+      this.seats[seat].auto = !!a.on;
+      this.game._log(`${this.seats[seat].name} ${a.on ? '開啟' : '關閉'}託管`);
+      this.update();
+      return;
+    }
+    if (a && a.type === 'cfg') {
+      if (seat !== 0) return;
+      if (typeof a.open === 'boolean') this.cfg.open = a.open;
+      if (SPEED[a.speed]) this.cfg.speed = a.speed;
+      if (typeof a.think === 'boolean') this.cfg.think = a.think;
+      this.update();
+      return;
+    }
     if (a && a.type === 'next') {
       if (seat === 0) { this.game.nextHand(); this.update(); }
       return;
@@ -105,7 +140,7 @@ export class Room {
     if (g.phase === 'play') {
       const s = g.turn, seat = this.seats[s];
       const o = g.playOptions(s);
-      if (seat.kind === 'bot') { delay = 650; fire = () => this.botMove(s); }
+      if (this.isAuto(s)) { delay = this.botDelay(); fire = () => this.botMove(s); }
       else if (g.riichi[s] && !o.tsumo && !o.ankan.length) {
         delay = 700; fire = () => this.action(s, { type: 'discard', id: g.justDrew });
       } else if (multiHuman) {
@@ -115,14 +150,14 @@ export class Room {
       this.claimRef = null;
     } else if (g.phase === 'claim') {
       const pending = [0, 1, 2, 3].filter((s) => g.claimOptions(s));
-      const bots = pending.filter((s) => this.seats[s].kind === 'bot');
+      const bots = pending.filter((s) => this.isAuto(s));
       if (this.claimRef !== g.claim) { this.claimRef = g.claim; this.claimDeadline = Date.now() + CLAIM_MS; }
       if (bots.length) {
-        delay = 350;
+        delay = Math.round(this.botDelay() * 0.55);
         fire = () => {
           for (const s of bots) {
             if (g.phase !== 'claim' || !g.claimOptions(s)) continue;
-            g.act(s, botAct(g, s) || { type: 'pass' });
+            g.act(s, this._think(s) || { type: 'pass' });
           }
           this.update();
         };
@@ -134,6 +169,9 @@ export class Room {
           this.update();
         };
       }
+    } else if (g.phase === 'end' && this.seats[0].auto) {
+      // 房主託管：自動進下一局
+      delay = 3500; fire = () => { if (this.game.phase === 'end') { this.game.nextHand(); this.update(); } };
     }
     if (fire) this.timer = setTimeout(fire, delay);
     this.broadcast();
@@ -141,7 +179,7 @@ export class Room {
 
   botMove(s) {
     const g = this.game;
-    const a = botAct(g, s);
+    const a = this._think(s);
     if (a && g.act(s, a)) this.update();
     else console.warn('bot stuck', s, a);
   }
@@ -150,6 +188,7 @@ export class Room {
     return {
       names: this.seats.map((s) => s.name),
       kinds: this.seats.map((s) => s.kind),
+      autos: this.seats.map((s) => !!s.auto),
       rounds: this.rounds,
     };
   }
@@ -159,7 +198,18 @@ export class Room {
     const left = this.deadline ? Math.max(0, this.deadline - Date.now()) : 0;
     this.seats.forEach((s, i) => {
       if (!s || !s.deliver || s.kind === 'bot') return;
-      s.deliver({ t: 'view', v: this.game.viewFor(i), room: info, timeLeft: left });
+      const v = this.game.viewFor(i);
+      const spec = this.spectateOK();
+      if (spec && this.cfg.open) v.seats.forEach((x, j) => { if (j !== i && !x.hand) x.hand = this.game.hands[j].slice().sort((a, b) => a - b); });
+      const extra = {
+        auto: !!s.auto,
+        spectate: spec,
+        cfg: this.cfg,
+        isHost: i === 0,
+        // 看 AI 思考：單人時全部電腦；連線時只看自己託管的那家
+        aiLog: (spec && this.cfg.think ? this.aiLog : this.aiLog.filter((e) => e.seat === i)).slice(-14),
+      };
+      s.deliver({ t: 'view', v, room: info, timeLeft: left, extra });
     });
   }
 }

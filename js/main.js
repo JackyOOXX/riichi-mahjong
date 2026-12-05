@@ -1,6 +1,6 @@
 // 入口：大廳、PeerJS 連線、事件處理
 import { Room } from './room.js';
-import { renderBoard, renderMe, renderResult } from './ui.js';
+import { renderBoard, renderMe, renderResult, renderTools, renderAI } from './ui.js';
 
 const PREFIX = 'rmj-online-v1-';
 const $ = (id) => document.getElementById(id);
@@ -16,7 +16,9 @@ const state = {
   roomInfo: null,
   deadline: 0,
   lastSeq: 0,
-  ui: { selected: null, riichiMode: false, coarse: matchMedia('(pointer: coarse)').matches, peek: false },
+  ui: { selected: null, riichiMode: false, coarse: matchMedia('(pointer: coarse)').matches, peek: false, auto: false },
+  extra: null,
+  showAI: null,
   lastMsgAt: 0,
 };
 
@@ -183,6 +185,9 @@ function onMessage(m) {
     const prevPhase = state.view && state.view.phase;
     state.view = m.v;
     state.roomInfo = m.room;
+    state.extra = m.extra || null;
+    state.ui.auto = !!(m.extra && m.extra.auto);
+    if (state.showAI === null && m.extra) state.showAI = m.extra.spectate && !matchMedia('(max-width: 900px)').matches;
     state.seat = m.v.you;
     state.deadline = m.timeLeft ? Date.now() + m.timeLeft : 0;
     if (!m.v.play) { state.ui.selected = null; state.ui.riichiMode = false; }
@@ -213,6 +218,8 @@ function render() {
     $('actions').innerHTML = '<button class="primary" data-act="unpeek">顯示結算</button>';
   } else renderResult($('modal'), v, state.roomInfo, isHost);
   $('log').innerHTML = v.log.map(escapeHTML).join('<br>');
+  renderTools($('tools'), state.extra);
+  renderAI($('ai'), state.extra, state.showAI);
   // 浮動提示
   if (v.lastAct && v.lastAct.seq > state.lastSeq) {
     state.lastSeq = v.lastAct.seq;
@@ -246,7 +253,7 @@ addEventListener('resize', fitBoard);
 $('hand').addEventListener('click', (e) => {
   const t = e.target.closest('.t');
   const v = state.view;
-  if (!t || !v || !v.play || !t.classList.contains('ok')) return;
+  if (!t || !v || !v.play || state.ui.auto || !t.classList.contains('ok')) return;
   const id = Number(t.dataset.id);
   if (state.ui.coarse && state.ui.selected !== id) { state.ui.selected = id; render(); return; }
   sendAct({ type: 'discard', id, riichi: state.ui.riichiMode || undefined });
@@ -264,6 +271,14 @@ document.addEventListener('click', (e) => {
     case 'ankan': case 'kakan': sendAct({ type: act, kind: Number(b.dataset.kind) }); break;
     case 'chi': sendAct({ type: 'chi', ids: v.claim.opts.chi[Number(b.dataset.i)] }); break;
     case 'peek': state.ui.peek = true; render(); break;
+    case 'auto': sendAct({ type: 'auto', on: !state.ui.auto }); break;
+    case 'open': sendAct({ type: 'cfg', open: !state.extra.cfg.open }); break;
+    case 'speed': {
+      const order = ['slow', 'mid', 'fast'];
+      sendAct({ type: 'cfg', speed: order[(order.indexOf(state.extra.cfg.speed) + 1) % 3] });
+      break;
+    }
+    case 'aipanel': state.showAI = !state.showAI; render(); break;
     case 'unpeek': state.ui.peek = false; render(); break;
     case 'lobby': location.href = location.pathname; break;
   }
