@@ -202,6 +202,7 @@ const escapeHTML = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', 
 function sendAct(a) {
   state.ui.selected = null;
   state.ui.riichiMode = false;
+  if (state.mode === 'demo') { render(); return; }
   if (state.mode === 'client') { try { state.conn.send({ t: 'act', a }); } catch (e) { /* */ } }
   else state.room.action(0, a);
 }
@@ -220,6 +221,7 @@ function render() {
   $('log').innerHTML = v.log.map(escapeHTML).join('<br>');
   renderTools($('tools'), state.extra);
   renderAI($('ai'), state.extra, state.showAI);
+  $('game').classList.toggle('with-ai', !!(state.showAI && state.extra));
   // 浮動提示
   if (v.lastAct && v.lastAct.seq > state.lastSeq) {
     state.lastSeq = v.lastAct.seq;
@@ -289,3 +291,9 @@ $('btnLog').onclick = () => { $('log').hidden = !$('log').hidden; };
 addEventListener('beforeunload', (e) => {
   if (state.mode === 'host' && state.room && state.room.humans().length > 1) { e.preventDefault(); e.returnValue = ''; }
 });
+
+// 極限畫面展示：?demo=1（可加 &scene=N）
+if (params.has('demo')) {
+  state.mode = 'demo';
+  import('./demo.js').then((m) => m.startDemo(onMessage));
+}

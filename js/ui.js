@@ -113,7 +113,7 @@ export function renderBoard(el, v, room) {
     const kind = room.kinds[s];
     const tag = kind === 'bot' ? '<span class="ai">電腦</span>' : room.autos && room.autos[s] ? '<span class="ai">託管</span>' : '';
     html += `<div class="${cls.join(' ')}" style="transform:rotate(${-90 * r}deg)">
-      <div class="label"><span class="w ${st.wind === 0 ? 'dealer' : ''}">${WIND_NAMES[st.wind]}</span>${esc(room.names[s])}${tag}<span class="pts">${v.points[s]}</span></div>
+      <div class="label"><span class="w ${st.wind === 0 ? 'dealer' : ''}">${WIND_NAMES[st.wind]}</span><span class="nm">${esc(room.names[s])}</span>${tag}<span class="pts">${v.points[s]}</span></div>
       <div class="stick"></div>
       <div class="river">${river}</div>
       <div class="zone">${handPart}<div class="melds">${melds}</div></div>
@@ -172,9 +172,8 @@ export function renderMe(actionsEl, handEl, v, ui) {
     tiles.push(tileHTML(v.drew, c.join(' ')));
   }
   handEl.className = 'hand' + (v.play ? '' : ' waiting');
-  // 自己的副露放在手牌右邊
-  const myMelds = v.seats[v.you].melds.map((m) => meldHTML(m, v.you)).join('');
-  handEl.innerHTML = tiles.join('') + (myMelds ? `<div style="width:14px"></div>${myMelds}` : '');
+  // 自己的副露已畫在牌桌下方，這裡只放手牌
+  handEl.innerHTML = tiles.join('');
 }
 
 // 工具列
