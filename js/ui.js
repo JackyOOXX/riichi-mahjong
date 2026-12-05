@@ -177,7 +177,7 @@ export function renderMe(actionsEl, handEl, v, ui) {
 }
 
 // 工具列
-export function renderTools(el, extra) {
+export function renderTools(el, extra, soundLabel) {
   if (!extra) { el.innerHTML = ''; return; }
   let h = `<button data-act="auto" class="${extra.auto ? 'on' : ''}">${extra.auto ? '取消託管' : '託管'}</button>`;
   if (extra.spectate && extra.isHost) {
@@ -186,6 +186,7 @@ export function renderTools(el, extra) {
     h += `<button data-act="speed">速度：${sp}</button>`;
   }
   h += `<button data-act="aipanel">AI 思考</button>`;
+  if (soundLabel) h += `<button data-act="sound">${soundLabel}</button>`;
   el.innerHTML = h;
 }
 

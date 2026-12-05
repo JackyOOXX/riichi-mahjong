@@ -1,6 +1,7 @@
 // 入口：大廳、PeerJS 連線、事件處理
 import { Room } from './room.js';
 import { renderBoard, renderMe, renderResult, renderTools, renderAI } from './ui.js';
+import { unlock, play, cycleLevel, levelLabel } from './sound.js';
 
 const PREFIX = 'rmj-online-v1-';
 const $ = (id) => document.getElementById(id);
@@ -183,6 +184,7 @@ function onMessage(m) {
   }
   if (m.t === 'view') {
     const prevPhase = state.view && state.view.phase;
+    if (state.mode !== 'demo') playSounds(state.view, m.v);
     state.view = m.v;
     state.roomInfo = m.room;
     state.extra = m.extra || null;
@@ -219,7 +221,7 @@ function render() {
     $('actions').innerHTML = '<button class="primary" data-act="unpeek">顯示結算</button>';
   } else renderResult($('modal'), v, state.roomInfo, isHost);
   $('log').innerHTML = v.log.map(escapeHTML).join('<br>');
-  renderTools($('tools'), state.extra);
+  renderTools($('tools'), state.extra, levelLabel());
   renderAI($('ai'), state.extra, state.showAI);
   $('game').classList.toggle('with-ai', !!(state.showAI && state.extra));
   // 浮動提示
@@ -242,6 +244,7 @@ function tick() {
   if (state.deadline) {
     const s = Math.max(0, Math.ceil((state.deadline - Date.now()) / 1000));
     el.textContent = s <= 20 ? `⏱ ${s}` : '';
+    if (s <= 5 && s > 0 && s !== state.lastTick) { state.lastTick = s; play('tick'); }
   } else el.textContent = '';
 }
 setInterval(tick, 500);
@@ -281,6 +284,7 @@ document.addEventListener('click', (e) => {
       break;
     }
     case 'aipanel': state.showAI = !state.showAI; render(); break;
+    case 'sound': cycleLevel(); render(); break;
     case 'unpeek': state.ui.peek = false; render(); break;
     case 'lobby': location.href = location.pathname; break;
   }
@@ -296,4 +300,22 @@ addEventListener('beforeunload', (e) => {
 if (params.has('demo')) {
   state.mode = 'demo';
   import('./demo.js').then((m) => m.startDemo(onMessage));
+}
+
+// ---------- 音效 ----------
+// 瀏覽器規定要使用者先互動過才能出聲
+for (const ev of ['pointerdown', 'keydown', 'touchstart']) addEventListener(ev, unlock, { passive: true });
+
+const ACT_SOUND = { 碰: 'call', 吃: 'call', 槓: 'kan', 加槓: 'kan', 立直: 'riichi', 榮和: 'win', 自摸: 'win', 流局: 'ryuukyoku' };
+function playSounds(prev, v) {
+  if (!prev || !v) return;
+  const total = (x) => x.seats.reduce((a, s) => a + s.discards.length, 0);
+  let special = null;
+  if (v.lastAct && (!prev.lastAct || v.lastAct.seq > prev.lastAct.seq)) special = ACT_SOUND[v.lastAct.text] || null;
+  const d = total(v) - total(prev);
+  if (d > 0 && d <= 2 && (!special || special === 'riichi')) play('discard');
+  if (special) play(special);
+  if (v.turn === v.you && v.drew != null && v.drew !== prev.drew && v.phase === 'play') play('draw');
+  if (v.claim && !prev.claim && !state.ui.auto) play('ping');
+  if (v.phase === 'over' && prev.phase !== 'over') play('end');
 }
