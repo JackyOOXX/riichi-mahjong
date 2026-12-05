@@ -85,7 +85,7 @@ h2 { font-size: 17px; margin: 0 0 10px; }
 .quad .river .rrow { display: flex; gap: 1px; align-items: center; height: calc(var(--ts) * 1.42); }
 .quad .river .t, .quad .zone .t { --w: var(--ts); }
 .quad .zone {
-  position: absolute; top: 86.5%; left: 3%; width: 94%; height: 12%;
+  position: absolute; top: 86.5%; left: 14.5%; width: 84%; height: 12%;
   display: flex; align-items: flex-end; justify-content: space-between; gap: 6px;
 }
 .quad .backs { display: flex; gap: 1px; }
