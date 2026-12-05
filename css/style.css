@@ -57,7 +57,7 @@ h2 { font-size: 17px; margin: 0 0 10px; }
 .t.p .a { color: #1d5aa6; } .t.p .b { color: #1d5aa6; }
 .t.s .a { color: #17803d; } .t.s .b { color: #17803d; }
 .t.red .a { color: #e0001b; }
-.t.red::after { content: ""; position: absolute; top: 8%; right: 10%; width: 18%; height: 13%; border-radius: 50%; background: #e0001b; }
+.t .pip { width: 86%; height: 86%; display: block; }
 .t.wind .h { color: #1b2a49; }
 .t.z6 .h { color: #17803d; }
 .t.z7 .h { color: #c0392b; }
@@ -73,15 +73,16 @@ h2 { font-size: 17px; margin: 0 0 10px; }
 .board {
   --B: min(100vw, calc(100dvh - var(--meH, 150px)), 860px);
   --ts: calc(var(--B) * .041);
-  position: relative; width: var(--B); height: var(--B); flex: none;
+  position: relative; z-index: 1; width: var(--B); height: var(--B); flex: none; overflow: hidden;
   background: radial-gradient(circle at 50% 50%, #1d6b48, #124a31 70%);
   border-radius: 10px;
 }
 .quad { position: absolute; inset: 0; pointer-events: none; }
 .quad .river {
   position: absolute; top: 67%; left: calc(50% - var(--ts) * 3.1); width: calc(var(--ts) * 6.4);
-  display: flex; flex-wrap: wrap; align-content: flex-start; gap: 0 1px;
+  display: flex; flex-direction: column; gap: 0;
 }
+.quad .river .rrow { display: flex; gap: 1px; align-items: center; height: calc(var(--ts) * 1.42); }
 .quad .river .t, .quad .zone .t { --w: var(--ts); }
 .quad .zone {
   position: absolute; top: 86.5%; left: 3%; width: 94%; height: 12%;
@@ -121,8 +122,8 @@ h2 { font-size: 17px; margin: 0 0 10px; }
 .center .timer { color: #ffd84d; font-weight: 700; }
 
 /* ---------- 自己 ---------- */
-.me { width: min(100vw, 980px); padding: 6px 6px max(8px, env(safe-area-inset-bottom)); flex: none; }
-.actions { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; min-height: 44px; align-items: center; }
+.me { position: relative; z-index: 3; width: min(100vw, 980px); padding: 6px 6px max(8px, env(safe-area-inset-bottom)); flex: none; }
+.actions { position: relative; z-index: 2; display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; min-height: 44px; align-items: center; }
 .actions button { padding: 8px 16px; font-weight: 700; font-size: 16px; }
 .actions .ron { background: #c0392b; border-color: #ff7b6b; color: #fff; }
 .actions .call { background: #2f6db5; border-color: #6ea6ea; color: #fff; }
@@ -131,8 +132,8 @@ h2 { font-size: 17px; margin: 0 0 10px; }
 .actions .chiopt .t { --w: 22px; margin: 0; }
 .actions .info { font-size: 14px; color: #cfe0d6; }
 .actions .info .t { --w: 18px; vertical-align: middle; margin: 0 1px; }
-.hand { display: flex; justify-content: center; align-items: flex-end; gap: 2px; margin-top: 6px; min-height: 70px; }
-.hand .t { --w: min(6.2vw, 50px); cursor: pointer; transition: transform .08s; }
+.hand { position: relative; z-index: 1; display: flex; justify-content: center; align-items: flex-end; gap: 2px; margin-top: 16px; min-height: 70px; }
+.hand .t { --w: min(6.2vw, 50px, 8vh); cursor: pointer; transition: transform .08s; }
 .hand .t.drew { margin-left: min(2.4vw, 16px); }
 .hand .t.sel { transform: translateY(-22%); }
 .hand .t.dis { filter: brightness(.55); cursor: default; }
@@ -143,7 +144,7 @@ h2 { font-size: 17px; margin: 0 0 10px; }
 .toast {
   position: fixed; left: 50%; top: 40%; transform: translate(-50%, -50%) scale(.6);
   font-size: 54px; font-weight: 900; color: #ffd84d; text-shadow: 0 3px 0 #7a4b00, 0 0 18px rgba(0,0,0,.7);
-  opacity: 0; pointer-events: none; transition: opacity .2s, transform .2s;
+  opacity: 0; pointer-events: none; transition: opacity .2s, transform .2s; z-index: 8;
   font-family: "Noto Serif TC", "PMingLiU", serif;
 }
 .toast.show { opacity: 1; transform: translate(-50%, -50%) scale(1); }
@@ -165,3 +166,8 @@ h2 { font-size: 17px; margin: 0 0 10px; }
 .logbtn { position: fixed; right: 6px; top: 6px; padding: 4px 10px; font-size: 13px; opacity: .8; z-index: 5; }
 .log { position: fixed; right: 6px; top: 40px; width: 230px; max-height: 50vh; overflow: auto; background: rgba(8, 30, 22, .92); border: 1px solid #2c5a46; border-radius: 8px; padding: 8px; font-size: 13px; line-height: 1.5; z-index: 5; }
 .status { position: fixed; left: 6px; top: 6px; font-size: 12px; opacity: .75; z-index: 5; }
+@media (max-height: 500px) {
+  .actions { min-height: 34px; }
+  .actions button { padding: 4px 12px; font-size: 14px; }
+  .hand { margin-top: 10px; min-height: 0; }
+}
