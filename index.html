@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>日麻 Online・四人立直麻將</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect x='18' y='6' width='64' height='88' rx='10' fill='%23f7f3e8' stroke='%23333' stroke-width='4'/><text x='50' y='68' font-size='52' text-anchor='middle' fill='%23c0392b' font-family='serif'>中</text></svg>">
+<link rel="stylesheet" href="css/style.css">
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+</head>
+<body>
+<div id="app">
+
+  <section id="lobby" class="screen">
+    <h1>日麻 Online <small>四人立直麻將</small></h1>
+    <div class="card">
+      <label>你的名字 <input id="name" maxlength="12" placeholder="輸入暱稱"></label>
+    </div>
+    <div class="card">
+      <h2>建立房間</h2>
+      <label>對局長度
+        <select id="rounds">
+          <option value="1">東風戰（4 局起）</option>
+          <option value="2">半莊戰（8 局起）</option>
+        </select>
+      </label>
+      <div class="row">
+        <button id="btnHost" class="primary">建立連線房間</button>
+        <button id="btnSolo">單人練習（對 3 電腦）</button>
+      </div>
+    </div>
+    <div class="card">
+      <h2>加入房間</h2>
+      <div class="row">
+        <input id="code" maxlength="6" placeholder="房間代碼" autocapitalize="characters">
+        <button id="btnJoin" class="primary">加入</button>
+      </div>
+    </div>
+    <p id="lobbyMsg" class="msg"></p>
+    <details class="card rules">
+      <summary>規則說明</summary>
+      <ul>
+        <li>標準日本立直麻將：136 張、含 3 張赤五、一翻起和（需有役）。</li>
+        <li>有食斷、後付；有一發、裏寶牌、槓寶牌（槓後立即翻開）、搶槓、嶺上開花。</li>
+        <li>振聽：捨牌振聽、同巡振聽、立直後振聽。禁止現物／筋食替。</li>
+        <li>一炮多響採「頭跳」：只有放銃者下家起算最近的一家和牌。</li>
+        <li>不採用途中流局（九種九牌、四風連打等）與流局滿貫。</li>
+        <li>起始 25000 點，有人被擊飛（低於 0）即終局；終局時供託給第一名。</li>
+        <li>連線：房主的瀏覽器負責運算，玩家直接點對點連線（WebRTC）。房主關掉網頁對局就會結束；玩家斷線由電腦代打，用同名重新加入可接回。</li>
+      </ul>
+    </details>
+  </section>
+
+  <section id="wait" class="screen" hidden>
+    <h1>等待玩家</h1>
+    <div class="card">
+      <div class="roomcode">房間代碼 <b id="roomCode">-----</b></div>
+      <div class="row">
+        <button id="btnCopy">複製邀請連結</button>
+      </div>
+      <p class="hint" id="inviteUrl"></p>
+    </div>
+    <div class="card">
+      <ol id="seatList" class="seats"></ol>
+      <p class="hint" id="waitHint"></p>
+      <div class="row">
+        <button id="btnStart" class="primary">開始（空位補電腦）</button>
+        <button id="btnLeave">離開</button>
+      </div>
+    </div>
+  </section>
+
+  <section id="game" class="screen" hidden>
+    <div id="board" class="board"></div>
+    <div id="me" class="me">
+      <div id="actions" class="actions"></div>
+      <div id="hand" class="hand"></div>
+    </div>
+    <div id="toast" class="toast"></div>
+    <div id="modal" class="modal" hidden></div>
+    <button id="btnLog" class="logbtn" title="紀錄">紀錄</button>
+    <div id="log" class="log" hidden></div>
+  </section>
+
+</div>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,276 @@
+// 入口：大廳、PeerJS 連線、事件處理
+import { Room } from './room.js';
+import { renderBoard, renderMe, renderResult } from './ui.js';
+
+const PREFIX = 'rmj-online-v1-';
+const $ = (id) => document.getElementById(id);
+const show = (id) => { for (const s of ['lobby', 'wait', 'game']) $(s).hidden = s !== id; };
+
+const state = {
+  mode: null,        // 'host' | 'client' | 'solo'
+  room: null,        // 房主端 Room
+  peer: null,
+  conn: null,        // 玩家端連線
+  seat: 0,
+  view: null,
+  roomInfo: null,
+  deadline: 0,
+  lastSeq: 0,
+  ui: { selected: null, riichiMode: false, coarse: matchMedia('(pointer: coarse)').matches, peek: false },
+  lastMsgAt: 0,
+};
+
+// ---------- 大廳 ----------
+$('name').value = localStorage.getItem('rmj-name') || '';
+const params = new URLSearchParams(location.search);
+if (params.get('room')) $('code').value = params.get('room').toUpperCase();
+const myName = () => {
+  const n = $('name').value.trim() || '玩家' + Math.floor(Math.random() * 90 + 10);
+  localStorage.setItem('rmj-name', n);
+  $('name').value = n;
+  return n;
+};
+const lobbyMsg = (t) => { $('lobbyMsg').textContent = t; };
+
+function randomCode() {
+  const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  let s = '';
+  for (let i = 0; i < 5; i++) s += A[Math.floor(Math.random() * A.length)];
+  return s;
+}
+
+$('btnSolo').onclick = () => {
+  state.mode = 'solo';
+  state.room = new Room({ hostName: myName(), rounds: Number($('rounds').value) });
+  state.room.setLocalDeliver(onMessage);
+  state.seat = 0;
+  state.room.start();
+};
+
+$('btnHost').onclick = () => {
+  if (!window.Peer) { lobbyMsg('連線元件載入失敗（PeerJS），請檢查網路後重新整理。'); return; }
+  const name = myName();
+  lobbyMsg('建立房間中…');
+  const tryCreate = (left) => {
+    const code = randomCode();
+    const peer = new Peer(PREFIX + code, { debug: 1 });
+    peer.on('open', () => {
+      state.mode = 'host';
+      state.peer = peer;
+      state.code = code;
+      state.room = new Room({ hostName: name, rounds: Number($('rounds').value) });
+      state.room.setLocalDeliver(onMessage);
+      state.seat = 0;
+      lobbyMsg('');
+      showWait(code);
+      state.room.update();
+    });
+    peer.on('error', (e) => {
+      if (e.type === 'unavailable-id' && left > 0) { peer.destroy(); tryCreate(left - 1); return; }
+      if (state.mode === 'host' && (e.type === 'peer-unavailable' || e.type === 'webrtc')) return;
+      lobbyMsg('連線錯誤：' + (e.type || e.message));
+    });
+    peer.on('disconnected', () => { if (!peer.destroyed) peer.reconnect(); });
+    peer.on('connection', (conn) => acceptConn(conn));
+  };
+  tryCreate(3);
+};
+
+function acceptConn(conn) {
+  const key = conn.peer + ':' + conn.connectionId;
+  let seat = -1;
+  let lastSeen = Date.now();
+  const send = (m) => { try { if (conn.open) conn.send(m); } catch (e) { /* 斷線中 */ } };
+  conn.on('data', (msg) => {
+    lastSeen = Date.now();
+    if (!msg || typeof msg !== 'object') return;
+    if (msg.t === 'join') {
+      const r = state.room.join(msg.name, key, send);
+      if (!r.ok) { send({ t: 'err', msg: r.reason }); setTimeout(() => conn.close(), 500); return; }
+      seat = r.seat;
+      send({ t: 'welcome', seat, code: state.code });
+      state.room.update();
+    } else if (msg.t === 'act') {
+      const idx = state.room.seatOfKey(key);
+      if (idx >= 0) state.room.action(idx, msg.a);
+    }
+  });
+  const ping = setInterval(() => {
+    send({ t: 'ping' });
+    if (Date.now() - lastSeen > 20000) { cleanup(); try { conn.close(); } catch (e) { /* */ } }
+  }, 5000);
+  let done = false;
+  const cleanup = () => {
+    if (done) return;
+    done = true;
+    clearInterval(ping);
+    state.room.leave(key);
+  };
+  conn.on('close', cleanup);
+  conn.on('error', cleanup);
+}
+
+$('btnJoin').onclick = () => {
+  if (!window.Peer) { lobbyMsg('連線元件載入失敗（PeerJS），請檢查網路後重新整理。'); return; }
+  const code = $('code').value.trim().toUpperCase();
+  if (!code) { lobbyMsg('請輸入房間代碼'); return; }
+  const name = myName();
+  lobbyMsg('連線中…');
+  const peer = new Peer({ debug: 1 });
+  state.peer = peer;
+  peer.on('open', () => {
+    const conn = peer.connect(PREFIX + code, { reliable: true, serialization: 'json' });
+    state.conn = conn;
+    const timeout = setTimeout(() => { if (!conn.open) lobbyMsg('連不上房主（可能是網路環境阻擋點對點連線），請再試一次。'); }, 15000);
+    conn.on('open', () => {
+      clearTimeout(timeout);
+      state.mode = 'client';
+      state.code = code;
+      state.lastMsgAt = Date.now();
+      conn.send({ t: 'join', name });
+      state.hb = setInterval(() => {
+        try { conn.send({ t: 'ping' }); } catch (e) { /* */ }
+        if (Date.now() - state.lastMsgAt > 20000) hostLost();
+      }, 5000);
+    });
+    conn.on('data', (m) => { state.lastMsgAt = Date.now(); onMessage(m); });
+    conn.on('close', hostLost);
+  });
+  peer.on('error', (e) => {
+    if (e.type === 'peer-unavailable') lobbyMsg('找不到房間 ' + code + '，請確認代碼。');
+    else lobbyMsg('連線錯誤：' + (e.type || e.message));
+  });
+};
+
+function hostLost() {
+  if (state.mode !== 'client' || state.lost) return;
+  state.lost = true;
+  clearInterval(state.hb);
+  alert('與房主的連線中斷了。若房主還在，可以用同一個名字重新加入接回座位。');
+  location.href = location.pathname + '?room=' + state.code;
+}
+
+function showWait(code) {
+  show('wait');
+  $('roomCode').textContent = code;
+  const url = location.origin + location.pathname + '?room=' + code;
+  $('inviteUrl').textContent = url;
+  $('btnCopy').onclick = async () => {
+    try { await navigator.clipboard.writeText(url); $('btnCopy').textContent = '已複製！'; } catch (e) { prompt('複製這個連結', url); }
+    setTimeout(() => { $('btnCopy').textContent = '複製邀請連結'; }, 1500);
+  };
+  const isHost = state.mode === 'host';
+  $('btnStart').hidden = !isHost;
+  $('waitHint').textContent = isHost ? '把代碼或連結傳給朋友。人數不足時按開始，空位會由電腦補上；對局中也能有人加入接手電腦。' : '等待房主開始…';
+}
+$('btnStart').onclick = () => state.room && state.room.start();
+$('btnLeave').onclick = () => { location.href = location.pathname; };
+
+// ---------- 訊息 ----------
+function onMessage(m) {
+  if (!m || typeof m !== 'object') return;
+  if (m.t === 'ping') return;
+  if (m.t === 'err') { lobbyMsg(m.msg); return; }
+  if (m.t === 'welcome') { state.seat = m.seat; if (!state.view) showWait(m.code); return; }
+  if (m.t === 'lobby') {
+    if ($('wait').hidden) showWait(state.code);
+    $('seatList').innerHTML = m.seats.map((s, i) => s
+      ? `<li class="${s.kind === 'bot' ? 'bot' : ''}">${escapeHTML(s.name)}${i === 0 ? '（房主）' : ''}${i === state.seat ? ' ← 你' : ''}</li>`
+      : '<li class="empty">空位</li>').join('');
+    return;
+  }
+  if (m.t === 'view') {
+    const prevPhase = state.view && state.view.phase;
+    state.view = m.v;
+    state.roomInfo = m.room;
+    state.seat = m.v.you;
+    state.deadline = m.timeLeft ? Date.now() + m.timeLeft : 0;
+    if (!m.v.play) { state.ui.selected = null; state.ui.riichiMode = false; }
+    if (prevPhase !== m.v.phase) state.ui.peek = false;
+    show('game');
+    render();
+  }
+}
+
+const escapeHTML = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+function sendAct(a) {
+  state.ui.selected = null;
+  state.ui.riichiMode = false;
+  if (state.mode === 'client') { try { state.conn.send({ t: 'act', a }); } catch (e) { /* */ } }
+  else state.room.action(0, a);
+}
+
+// ---------- 畫面 ----------
+function render() {
+  const v = state.view;
+  if (!v) return;
+  const isHost = state.mode !== 'client';
+  renderBoard($('board'), v, state.roomInfo);
+  renderMe($('actions'), $('hand'), v, state.ui);
+  if ((v.phase === 'end' || v.phase === 'over') && state.ui.peek) {
+    $('modal').hidden = true;
+    $('actions').innerHTML = '<button class="primary" data-act="unpeek">顯示結算</button>';
+  } else renderResult($('modal'), v, state.roomInfo, isHost);
+  $('log').innerHTML = v.log.map(escapeHTML).join('<br>');
+  // 浮動提示
+  if (v.lastAct && v.lastAct.seq > state.lastSeq) {
+    state.lastSeq = v.lastAct.seq;
+    const r = v.lastAct.seat == null ? 'c' : (v.lastAct.seat - v.you + 4) % 4;
+    const t = $('toast');
+    t.textContent = v.lastAct.text;
+    t.className = 'toast show p' + r;
+    clearTimeout(state.toastT);
+    state.toastT = setTimeout(() => { t.className = 'toast p' + r; }, 900);
+  }
+  fitBoard();
+  tick();
+}
+
+function tick() {
+  const el = $('timer');
+  if (!el) return;
+  if (state.deadline) {
+    const s = Math.max(0, Math.ceil((state.deadline - Date.now()) / 1000));
+    el.textContent = s <= 20 ? `⏱ ${s}` : '';
+  } else el.textContent = '';
+}
+setInterval(tick, 500);
+
+function fitBoard() {
+  const h = $('me').offsetHeight;
+  $('board').style.setProperty('--meH', h + 4 + 'px');
+}
+addEventListener('resize', fitBoard);
+
+$('hand').addEventListener('click', (e) => {
+  const t = e.target.closest('.t');
+  const v = state.view;
+  if (!t || !v || !v.play || !t.classList.contains('ok')) return;
+  const id = Number(t.dataset.id);
+  if (state.ui.coarse && state.ui.selected !== id) { state.ui.selected = id; render(); return; }
+  sendAct({ type: 'discard', id, riichi: state.ui.riichiMode || undefined });
+});
+
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('button[data-act]');
+  if (!b) return;
+  const v = state.view;
+  const act = b.dataset.act;
+  switch (act) {
+    case 'riichi': state.ui.riichiMode = !state.ui.riichiMode; state.ui.selected = null; render(); break;
+    case 'tsumo': case 'ron': case 'pon': case 'kan': case 'pass': case 'next': case 'restart':
+      sendAct({ type: act }); break;
+    case 'ankan': case 'kakan': sendAct({ type: act, kind: Number(b.dataset.kind) }); break;
+    case 'chi': sendAct({ type: 'chi', ids: v.claim.opts.chi[Number(b.dataset.i)] }); break;
+    case 'peek': state.ui.peek = true; render(); break;
+    case 'unpeek': state.ui.peek = false; render(); break;
+    case 'lobby': location.href = location.pathname; break;
+  }
+});
+
+$('btnLog').onclick = () => { $('log').hidden = !$('log').hidden; };
+
+addEventListener('beforeunload', (e) => {
+  if (state.mode === 'host' && state.room && state.room.humans().length > 1) { e.preventDefault(); e.returnValue = ''; }
+});
