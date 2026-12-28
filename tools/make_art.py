@@ -1,4 +1,4 @@
-"""主視覺與紋樣(全部程式畫的 SVG)：img/hero.svg、img/table.svg"""
+"""主視覺與紋樣(全部程式畫的 SVG)：img/hero.svg"""
 import math, os, random
 R = random.Random(7); O = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'img')
 W, H = 1040, 460
@@ -33,11 +33,3 @@ for a, b, c in br:
         s.append(flower(q(0) + R.uniform(-24, 24), q(1) + R.uniform(-20, 24), R.uniform(.85, 1.5), R.uniform(0, 72), R.choice(['#f9d0d8', '#f6c3cd', '#fbe0e4'])))
 for _ in range(16): s.append(f'<ellipse cx="{R.uniform(120,960):.0f}" cy="{R.uniform(120,430):.0f}" rx="6" ry="3.4" fill="#f5bccb" transform="rotate({R.uniform(-15,15):.0f})" opacity=".85"/>')
 open(os.path.join(O, 'hero.svg'), 'w', encoding='utf8').write(''.join(s) + '</svg>')
-# 牌桌布：麻葉紋，極淡
-a = 30; h = a * math.sqrt(3) / 2; L = []
-for ox, oy in [(0, 0), (a * 1.5, h), (a * 1.5, -h), (0, 2 * h), (a * 3, 0), (a * 3, 2 * h), (a * 1.5, 3 * h)]:
-    P = [(ox + a * math.cos(math.radians(60 * i)), oy + a * math.sin(math.radians(60 * i))) for i in range(6)]
-    for i in range(6):
-        p, q = P[i], P[(i + 1) % 6]; m = ((ox + p[0] + q[0]) / 3, (oy + p[1] + q[1]) / 3)
-        L += [((ox, oy), p), (p, q), (m, p), (m, q), (m, (ox, oy))]
-open(os.path.join(O, 'table.svg'), 'w', encoding='utf8').write(f'<svg xmlns="http://www.w3.org/2000/svg" width="{a*3}" height="{2*h:.2f}"><path fill="none" stroke="#fff" stroke-width=".8" opacity=".32" d="' + ''.join(f'M{p[0]:.1f} {p[1]:.1f}L{q[0]:.1f} {q[1]:.1f}' for p, q in L) + '"/></svg>')

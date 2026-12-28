@@ -62,15 +62,15 @@ export function tileHTML(id, cls = '') {
   const k = kindOf(id);
   if (k >= 27) {
     const ch = '東南西北白發中'[k - 27];
-    return `<div class="t ${k <= 30 ? 'wind' : ''} z${k - 26} ${cls}" data-id="${id}" title="${ch}"><span class="h">${k === 31 ? '' : ch}</span></div>`;
+    return `<div class="t ${k <= 30 ? 'wind' : ''} z${k - 26} ${cls}" data-id="${id}" title="${ch}"><span class="in"><span class="h">${k === 31 ? '' : ch}</span></span></div>`;
   }
   const s = Math.floor(k / 9), n = (k % 9) + 1;
   const red = isRed(id);
   const title = `${kindName(k)}${red ? '(赤)' : ''}`;
   if (s === 0) {
-    return `<div class="t m ${red ? 'red' : ''} ${cls}" data-id="${id}" title="${title}"><span class="a">${'一二三四五六七八九'[n - 1]}</span><span class="b">萬</span></div>`;
+    return `<div class="t m ${red ? 'red' : ''} ${cls}" data-id="${id}" title="${title}"><span class="in"><span class="a">${'一二三四五六七八九'[n - 1]}</span><span class="b">萬</span></span></div>`;
   }
-  return `<div class="t ${'mps'[s]} ${cls}" data-id="${id}" title="${title}">${suitFace(s, n, red)}</div>`;
+  return `<div class="t ${'mps'[s]} ${cls}" data-id="${id}" title="${title}"><span class="in">${suitFace(s, n, red)}</span></div>`;
 }
 
 function meldHTML(m, owner) {
@@ -100,59 +100,84 @@ export function ledHTML(n, width = 0) {
   return `<svg class="led" viewBox="0 0 ${s.length * 11 - 1} 18" role="img" aria-label="${n}"><path class="off" d="${off}"/><path d="${on}"/></svg>`;
 }
 
-// 開局動畫：中央骰子罩擲骰、四面牌山從桌內升起再收成配好的牌
 const PIPS = { 1: [4], 2: [0, 8], 3: [0, 4, 8], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8] };
 const die = (n, c) => `<span class="die ${c}">${[0, 1, 2, 3, 4, 5, 6, 7, 8].map((i) => `<i class="${PIPS[n].includes(i) ? (n === 1 ? 'one' : 'p') : ''}"></i>`).join('')}</span>`;
-export function playDeal(el, v) {
-  const d = v.dora[0]; // 骰子只是裝飾，用公開的寶牌指示算出，讓每個人看到一樣的點數
-  el.innerHTML = [0, 1, 2, 3].map((r) => `<div class="wallside" style="transform:rotate(${-90 * r}deg)"><div class="wall" style="--i:${r}"></div></div>`).join('')
-    + `<div class="dome"><div class="dice">${die(1 + d % 6, 'd1')}${die(1 + Math.floor(d / 6) % 6, 'd2')}</div></div>`;
-  el.className = 'run';
+// 骰子只是裝飾，用公開的寶牌指示算出，讓每個人看到一樣的點數
+export function diceHTML(v) {
+  const d = v.dora[0];
+  return `<div class="dome"><div class="dice">${die(1 + d % 6, 'd1')}${die(1 + Math.floor(d / 6) % 6, 'd2')}</div></div>`;
 }
 
-export function renderBoard(el, v, room) {
+// 立體方塊：x、y、寬、深、高都以一張牌的寬度為單位，原點在桌子中央
+const box = (cls, x, y, w, d, h) => `<div class="bx ${cls}" style="--x:${x};--y:${y};--bw:${w};--d:${d};--h:${h}"><i class="f tp"></i><i class="f fr"></i><i class="f bk"></i><i class="f lf"></i><i class="f rt"></i></div>`;
+
+// 桌子本體：桌布與四邊木框，只畫一次
+export function tableHTML() {
+  const rails = [0, 1, 2, 3].map((r) => `<div class="side3" style="transform:rotate(${-90 * r}deg)"><div class="inlay"></div><div class="lip"></div><div class="railtop"><b></b></div><div class="railout"></div></div>`).join('');
+  return `<div class="cloth"></div>${rails}<div id="walls"></div>`;
+}
+
+// 牌山：由骰子決定的位置開始，順時針逐疊拿走
+export function renderWalls(el, v) {
+  const gone = 122 - v.live, start = (v.dora[0] * 7) % 68;
+  const h = new Array(68).fill(2);
+  for (let i = 0; i < 61; i++) h[(start + i) % 68] = Math.max(0, 2 - Math.max(0, gone - i * 2));
+  // 各家副露的寬度：會擋到副露的那幾疊牌山，降到只剩薄薄一層
+  const mw = [0, 1, 2, 3].map((r) => {
+    const m = v.seats[(v.you + r) % 4].melds;
+    const n = m.reduce((a, x) => a + (x.type === 'kakan' ? 3 : x.tiles.length) + (x.type === 'ankan' ? 0 : 0.37), 0);
+    return m.length ? (n + m.length * 0.25) * (m.length > 3 ? 0.86 : 1) : 0;
+  });
+  const low = (r, i) => (r > 0 && mw[r] && 7.1 - i > 11.6 - mw[r] - 0.4) || (mw[(r + 3) % 4] && r !== 1 && 6.1 - i < -6.4);
+  const key = h.join('') + mw.join();
+  if (el.dataset.k === key) return;
+  el.dataset.k = key;
+  let html = '';
+  [0, 3, 2, 1].forEach((r, si) => {
+    let inner = '';
+    for (let i = 0; i < 17;) {
+      const v0 = h[si * 17 + i];
+      let j = i;
+      const lo = low(r, i);
+      while (j < 17 && h[si * 17 + j] === v0 && !low(r, j) === !lo) j++;
+      if (v0) inner += box(lo ? 'wl n1 low' : `wl n${v0}`, 7.1 - j, 8.85, j - i, 1.37, lo ? 0.12 : 0.84 * v0);
+      i = j;
+    }
+    html += `<div class="side3" style="transform:rotate(${-90 * r}deg)">${inner}</div>`;
+  });
+  el.innerHTML = html;
+}
+
+const meldsHTML = (st, s) => st.melds.slice().reverse().map((m) => meldHTML(m, s)).join('');
+
+export function renderBoard(el, seatsEl, infoEl, v, room) {
   const live = v.phase === 'play' || v.phase === 'claim';
-  let html = '<div class="console"><i></i><i></i><i></i><i></i></div>';
+  let html = '', seats = '', screens = '';
   for (let r = 0; r < 4; r++) {
     const s = (v.you + r) % 4;
     const st = v.seats[s];
-    const cls = ['quad'];
-    if (live && v.turn === s) cls.push('turn');
-    if (st.riichi) cls.push('riichi');
-    const rv = st.discards.map((d, i) => {
-      const c = [];
-      if (d.riichi) c.push('side');
-      if (d.called) c.push('ghost');
-      if (v.lastDiscard && v.lastDiscard.id === d.id && i === st.discards.length - 1 && !d.called) c.push('last');
-      return tileHTML(d.id, c.join(' '));
-    });
-    const river = [rv.slice(0, 6), rv.slice(6, 12), rv.slice(12)].filter((r) => r.length).map((r) => `<div class="rrow">${r.join('')}</div>`).join('');
-    const melds = st.melds.slice().reverse().map((m) => meldHTML(m, s)).join('');
-    let handPart = '';
+    const flag = `${live && v.turn === s ? ' turn' : ''}${st.riichi ? ' riichi' : ''}`;
+    const last = st.discards[st.discards.length - 1];
+    // 被鳴走的牌已經在別人的副露裡，河裡就不再留
+    const rv = st.discards.filter((d) => !d.called).map((d) => tileHTML(d.id, `${d.riichi ? 'side' : ''} ${v.lastDiscard && v.lastDiscard.id === d.id && d === last ? 'last' : ''}`));
+    const river = [rv.slice(0, 6), rv.slice(6, 12), rv.slice(12)].filter((x) => x.length).map((x) => `<div class="rrow">${x.join('')}</div>`).join('');
+    let hand = '';
     if (r !== 0) {
-      if (st.hand) handPart = `<div class="backs">${st.hand.map((id) => tileHTML(id)).join('')}</div>`;
-      else handPart = `<div class="backs">${tileHTML(-1).repeat(st.handCount)}</div>`;
-    } else handPart = '<div></div>';
-    const kind = room.kinds[s];
-    const tag = kind === 'bot' ? '<span class="ai">電腦</span>' : room.autos && room.autos[s] ? '<span class="ai">託管</span>' : '';
+      if (st.hand) hand = `<div class="open${st.melds.length < 2 ? ' few' : ''}">${st.hand.map((id) => tileHTML(id, v.result && v.result.winner === s && v.result.winId === id ? 'last' : '')).join('')}</div>`;
+      else hand = box('hd', -9.4, 10.75, st.handCount, 0.84, 1.37);
+    }
+    html += `<div class="quad q${r}${flag}" style="transform:rotate(${-90 * r}deg)">
+      <div class="stick"></div><div class="river">${river}</div>${hand}
+      ${r ? `<div class="melds${st.melds.length > 3 ? ' many' : ''}">${meldsHTML(st, s)}</div>` : ''}</div>`;
+    screens += `<div class="scr${flag}" style="transform:rotate(${-90 * r}deg)"><div><span class="w ${st.wind === 0 ? 'dealer' : ''}">${WIND_NAMES[st.wind]}</span>${ledHTML(v.points[s], 5)}</div></div>`;
     const ab = v.ab && v.ab.seats[s];
-    const stamp = ab && ab.id ? `<button class="stampbtn" data-act="abinfo" aria-label="${AB[ab.id].name}">${stampHTML(ab.id, ab.sealed || ab.off ? 'off' : '')}</button>` : '';
-    html += `<div class="${cls.join(' ')}" style="transform:rotate(${-90 * r}deg)">
-      <div class="label">${stamp}<span class="w ${st.wind === 0 ? 'dealer' : ''}">${WIND_NAMES[st.wind]}</span><span class="nm">${esc(room.names[s])}</span>${tag}<span class="pts">${ledHTML(v.points[s], 5)}</span></div>
-      <div class="rail"><i class="drawer"></i><i class="lamp"></i></div><div class="slot"></div>
-      <div class="stick"></div>
-      <div class="river">${river}</div>
-      <div class="zone">${handPart}<div class="melds">${melds}</div></div>
-    </div>`;
+    const tag = room.kinds[s] === 'bot' ? '<small>電腦</small>' : room.autos && room.autos[s] ? '<small>託管</small>' : '';
+    if (r) seats += `<button class="seat s${r}${flag}" ${v.ab ? 'data-act="abinfo"' : ''}>${ab && ab.id ? stampHTML(ab.id, ab.sealed || ab.off ? 'off' : '') : ''}<span class="nm">${esc(room.names[s])}</span>${tag}${st.riichi ? '<em>立直</em>' : ''}<span class="pt">${v.points[s]}</span></button>`;
   }
-  const doras = v.dora.map((id) => tileHTML(id)).join('') + tileHTML(-1).repeat(5 - v.dora.length);
-  html += `<div class="center">
-    <div class="round">${v.roundLabel}</div>
-    <div class="sub">餘 ${ledHTML(v.live, 2)}<span></span>供託 ${ledHTML(v.sticks)}</div>
-    <div class="dora">${doras}</div>
-    <div class="timer" id="timer"></div>
-  </div>`;
+  html += `<div class="console"><div class="mid"><b>${v.roundLabel.split(' ')[0]}</b><span>餘 ${ledHTML(v.live, 2)}</span><div class="timer" id="timer"></div></div>${screens}</div>`;
   el.innerHTML = html;
+  seatsEl.innerHTML = seats;
+  infoEl.innerHTML = `<div class="dora">${v.dora.map((id) => tileHTML(id)).join('')}${tileHTML(-1).repeat(5 - v.dora.length)}</div><div class="cnt">寶牌指示<span>本場 ${v.honba}</span><span>供託 ${v.sticks}</span></div>`;
 }
 
 export function renderMe(actionsEl, handEl, v, ui) {
@@ -160,7 +185,7 @@ export function renderMe(actionsEl, handEl, v, ui) {
   let acts = '';
   let allowed = new Set();
   if (ui.auto && (v.phase === 'play' || v.phase === 'claim')) {
-    acts = '<span class="info">🤖 託管中，AI 幫你打（按左上「取消託管」接回）</span>';
+    acts = '<span class="info">🤖 託管中，AI 幫你打（右上可取消）</span>';
   } else if (v.play && v.phase === 'play') {
     const p = v.play;
     allowed = new Set(p.discard);
@@ -169,7 +194,7 @@ export function renderMe(actionsEl, handEl, v, ui) {
     if (p.riichi.length) acts += `<button class="riichi ${riichiMode ? 'on' : ''}" data-act="riichi">${riichiMode ? '取消立直' : '立直'}</button>`;
     for (const k of p.ankan) acts += `<button class="call" data-act="ankan" data-kind="${k}">暗槓 ${kindName(k)}</button>`;
     for (const k of p.kakan) acts += `<button class="call" data-act="kakan" data-kind="${k}">加槓 ${kindName(k)}</button>`;
-    acts += `<span class="info">${riichiMode ? '選一張牌宣告立直' : coarse ? '點兩下出牌' : '點選出牌'}</span>`;
+    acts += `<span class="info">${riichiMode ? '選一張牌宣告立直' : coarse && !ui.tapped ? '點兩下出牌' : ''}</span>`;
   } else if (v.claim) {
     const o = v.claim.opts;
     acts += `<span class="info">${tileHTML(v.claim.id)}</span>`;
@@ -182,8 +207,8 @@ export function renderMe(actionsEl, handEl, v, ui) {
     acts += `<button data-act="pass">跳過</button>`;
   } else if (v.phase === 'play' || v.phase === 'claim') {
     if (v.waits && v.waits.length) {
-      acts += `<span class="info">聽牌：${v.waits.map((k) => tileHTML(k * 4 + 1)).join('')}${v.furiten ? '　<b style="color:#ff8f8f">振聽</b>' : ''}</span>`;
-    } else acts += `<span class="info">等待其他玩家…</span>`;
+      acts += `<span class="info">聽牌：${v.waits.map((k) => tileHTML(k * 4 + 1)).join('')}${v.furiten ? '　<b class="furi">振聽</b>' : ''}</span>`;
+    } 
   }
   actionsEl.innerHTML = acts;
 
@@ -198,23 +223,22 @@ export function renderMe(actionsEl, handEl, v, ui) {
     tiles.push(tileHTML(v.drew, c.join(' ')));
   }
   handEl.className = 'hand' + (v.play ? '' : ' waiting');
-  // 自己的副露已畫在牌桌下方，這裡只放手牌
-  handEl.innerHTML = tiles.join('');
+  const melds = meldsHTML(v.seats[v.you], v.you);
+  handEl.innerHTML = `<div class="tiles">${tiles.join('')}</div>${melds ? `<div class="mymelds">${melds}</div>` : ''}`;
 }
 
-// 工具列
-export function renderTools(el, extra, hasAb) {
+// 工具列：常用的託管放外面，其餘收進選單
+export function renderTools(el, extra, hasAb, open) {
   if (!extra) { el.innerHTML = ''; return; }
-  let h = `<button data-act="auto" class="${extra.auto ? 'on' : ''}">${extra.auto ? '取消託管' : '託管'}</button>`;
-  if (extra.spectate && extra.isHost) {
-    const sp = { slow: '慢', mid: '中', fast: '快' }[extra.cfg.speed];
-    h += `<button data-act="open" class="${extra.cfg.open ? 'on' : ''}">明牌</button>`;
-    h += `<button data-act="speed">速度：${sp}</button>`;
+  const b = (act, text, on) => `<button data-act="${act}" class="${on ? 'on' : ''}">${text}</button>`;
+  let m = '';
+  if (open) {
+    if (hasAb) m += b('abinfo', '本場異能');
+    m += b('aipanel', 'AI 思考');
+    if (extra.spectate && extra.isHost) m += b('open', extra.cfg.open ? '明牌：開' : '明牌：關', extra.cfg.open) + b('speed', '速度：' + { slow: '慢', mid: '中', fast: '快' }[extra.cfg.speed]);
+    m = `<div class="menu">${m}${b('sound', '聲音')}${b('log', '紀錄')}${b('lobby', '離開牌桌')}</div>`;
   }
-  h += `<button data-act="aipanel">AI 思考</button>`;
-  if (hasAb) h += '<button data-act="abinfo">異能</button>';
-  h += '<button data-act="sound">聲音</button>';
-  el.innerHTML = h;
+  el.innerHTML = b('auto', extra.auto ? '取消託管' : '託管', extra.auto) + b('menu', '選單', open) + m;
 }
 
 // AI 思考面板
@@ -245,7 +269,7 @@ export function renderResult(el, v, room, isHost) {
   if (v.phase === 'over' || (r.matchEnd && v.phase === 'over')) {
     const rank = r.ranking || [0, 1, 2, 3].sort((a, b) => v.points[b] - v.points[a]);
     body = `<h2>終局</h2><table>${rank.map((s, i) => `<tr><td>${i + 1} 位</td><td>${N(s)}</td><td class="r">${v.points[s]}</td></tr>`).join('')}</table>
-      <div class="btns">${isHost ? '<button class="primary" data-act="restart">再來一場</button>' : '<span class="hint">等待房主再開一場…</span>'}<button data-act="lobby">回大廳</button></div>`;
+      <div class="btns">${isHost ? '<button class="primary" data-act="restart">再來一場</button>' : '<span class="hint">等待房主再開一場…</span>'}<button data-act="lobby">離開牌桌</button></div>`;
   } else if (r.type === 'win') {
     const w = r.winner;
     let hand = v.seats[w].hand.slice();
@@ -254,24 +278,24 @@ export function renderResult(el, v, room, isHost) {
     const yaku = r.yaku.map((y) => `<tr><td>${y.name}</td><td class="r">${y.yakuman ? (y.yakuman > 1 ? y.yakuman + '倍役滿' : '役滿') : y.han + ' 翻'}</td></tr>`).join('');
     const score = r.yakuman ? r.label : `${r.han} 翻 ${r.fu} 符 ${r.label}`;
     const pts = r.delta[w];
-    body = `<h2>${N(w)}　${r.tsumo ? '自摸' : r.chankan ? '搶槓' : '榮和'}</h2>
+    body = `<div class="rl"><h2><span class="nm">${N(w)}</span>${r.tsumo ? '自摸' : r.chankan ? '搶槓' : '榮和'}</h2>
       ${r.from != null ? `<div class="hint">放銃：${N(r.from)}</div>` : ''}
       <div class="wh">${hand.map((id) => tileHTML(id)).join('')}<span class="gap"></span>${tileHTML(r.winId, 'last')}<span class="gap"></span>${melds}</div>
-      <table>${yaku}</table>
-      <div class="total">${score}　+${pts}</div>
+      <table>${yaku}</table></div>
+      <div class="rr"><div class="total">${score}　+${pts}</div>
       <div class="dl">寶牌指示：${v.dora.map((id) => tileHTML(id)).join('')}${r.ura ? '　裏：' + r.ura.map((id) => tileHTML(id)).join('') : ''}</div>
-      <table>${deltaRows}</table>`;
+      <table>${deltaRows}</table></div>`;
   } else {
     const tp = [0, 1, 2, 3].filter((s) => r.tenpai[s]);
-    body = `<h2>流局</h2>
+    body = `<div class="rl"><h2>流局</h2>
       <div>${tp.length ? '聽牌：' + tp.map(N).join('、') : '全員未聽'}</div>
-      ${tp.map((s) => `<div class="wh">${v.seats[s].hand.map((id) => tileHTML(id)).join('')}<span class="gap"></span>${v.seats[s].melds.map((m) => meldHTML(m, s)).join('')}</div>`).join('')}
-      <table>${deltaRows}</table>`;
+      ${tp.map((s) => `<div class="whn">${N(s)}</div><div class="wh">${v.seats[s].hand.map((id) => tileHTML(id)).join('')}<span class="gap"></span>${v.seats[s].melds.map((m) => meldHTML(m, s)).join('')}</div>`).join('')}
+      </div><div class="rr"><table>${deltaRows}</table></div>`;
   }
   if (v.phase === 'end') {
     body += `<div class="btns">${isHost ? `<button class="primary" data-act="next">${r.matchEnd ? '看最終結果' : '下一局'}</button>` : '<span class="hint">等待房主進入下一局…</span>'}<button data-act="peek">看牌桌</button></div>`;
   }
-  el.innerHTML = `<div class="box">${body}</div>`;
+  el.innerHTML = `<div class="box ${v.phase === 'end' ? 'cols' : ''}">${body}</div>`;
   el.hidden = false;
 }
 
@@ -298,7 +322,7 @@ export function renderAbility(el, v, room, extra) {
     if (extra && extra.hint && !extra.auto) note.push('建議打 ' + extra.hint.map((x, i) => `<span class="${i ? 'alt' : ''}">${tileHTML(x.k * 4 + 1)}${x.sh <= 0 ? '聽牌' : ''}</span>`).join(''));
   }
   h += `<span class="abnote">${note.join('　')}</span>`;
-  if (!(extra && extra.auto)) for (const t of ab.targets) h += `<button class="sealbtn" data-act="seal" data-t="${t}">封${stampHTML(ab.seats[t].id)}${esc(room.names[t])}</button>`;
+  if (!(extra && extra.auto)) for (const t of ab.targets) h += `<button class="sealbtn" data-act="seal" data-t="${t}">封${stampHTML(ab.seats[t].id)}<span class="nm">${esc(room.names[t])}</span></button>`;
   el.innerHTML = h;
   el.hidden = false;
 }
@@ -311,7 +335,7 @@ export function renderAbInfo(el, v, room) {
     const state = x.sealed ? '（這局被封印）' : x.off ? '（力量暫失）' : a.energy ? `　氣 ${x.energy}/${a.energy}` : '';
     return `<div class="abrow">${stampHTML(x.id, 'big')}<div><h3>${a.name}<small>${esc(room.names[s])}${r === 0 ? '（你）' : ''}${state}</small></h3><p>${a.desc}</p><p class="weak">弱點：${a.weak}</p></div></div>`;
   }).join('');
-  el.innerHTML = `<div class="box"><h2>本場異能</h2>${rows}<p class="hint">「氣」每局補滿，發動一次用掉一點。35000 點以上的人發動率下降，12000 點以下的人上升。</p><div class="btns"><button class="primary" data-act="abclose">關閉</button></div></div>`;
+  el.innerHTML = `<div class="box"><h2>本場異能</h2><div class="abgrid">${rows}</div><p class="hint">「氣」每局補滿，發動一次用掉一點。35000 點以上的人發動率下降，12000 點以下的人上升。</p><div class="btns"><button class="primary" data-act="abclose">關閉</button></div></div>`;
   el.hidden = false;
 }
 

@@ -1,6 +1,6 @@
 // 入口：大廳、PeerJS 連線、事件處理
 import { Room } from './room.js';
-import { playDeal, renderBoard, renderMe, renderResult, renderTools, renderAI, renderAbility, renderAbInfo, renderPicker, renderSound, stampHTML } from './ui.js';
+import { tableHTML, renderWalls, diceHTML, renderBoard, renderMe, renderResult, renderTools, renderAI, renderAbility, renderAbInfo, renderPicker, renderSound, stampHTML } from './ui.js';
 import { unlock, play } from './sound.js';
 import { VOICES, vol, setVol, setBgm, onUnlock, preload, say, audioState } from './audio.js';
 import { AB } from './abilities.js';
@@ -169,7 +169,7 @@ function hostLost() {
   if (state.mode !== 'client' || state.lost) return;
   state.lost = true;
   clearInterval(state.hb);
-  alert('與房主的連線中斷了。若房主還在，可以用同一個名字重新加入接回座位。');
+  alert('與房主的連線中斷了。若房主還在，可以用同一個名字重新加入，拿回座位。');
   location.href = location.pathname + '?room=' + state.code;
 }
 
@@ -213,7 +213,7 @@ function onMessage(m) {
     state.roomInfo = m.room;
     state.extra = m.extra || null;
     state.ui.auto = !!(m.extra && m.extra.auto);
-    if (state.showAI === null && m.extra) state.showAI = m.extra.spectate && !matchMedia('(max-width: 900px)').matches;
+    if (state.showAI === null && m.extra) state.showAI = false;
     state.seat = m.v.you;
     state.deadline = m.timeLeft ? Date.now() + m.timeLeft : 0;
     if (!m.v.play) { state.ui.selected = null; state.ui.riichiMode = false; }
@@ -238,7 +238,11 @@ function render() {
   const v = state.view;
   if (!v) return;
   const isHost = state.mode !== 'client';
-  renderBoard($('boardIn'), v, state.roomInfo);
+  if (!$('walls')) $('tableBase').innerHTML = tableHTML();
+  renderWalls($('walls'), v);
+  // 攤牌時牌山降下去，看得到每一家的手牌
+  $('walls').classList.toggle('down', v.phase === 'end' || v.phase === 'over');
+  renderBoard($('boardIn'), $('seats'), $('info'), v, state.roomInfo);
   dealAnim(v);
   renderMe($('actions'), $('hand'), v, state.ui);
   if ((v.phase === 'end' || v.phase === 'over') && state.ui.peek) {
@@ -247,7 +251,7 @@ function render() {
   } else renderResult($('modal'), v, state.roomInfo, isHost);
   $('log').innerHTML = v.log.map(escapeHTML).join('<br>');
   renderAbility($('ability'), v, state.roomInfo, state.extra);
-  renderTools($('tools'), state.extra, !!v.ab);
+  renderTools($('tools'), state.extra, !!v.ab, state.menu);
   showFx(v);
   renderAI($('ai'), state.extra, state.showAI);
   $('game').classList.toggle('with-ai', !!(state.showAI && state.extra));
@@ -272,11 +276,12 @@ function dealAnim(v) {
   state.dealKey = key;
   if (v.phase === 'end' || v.phase === 'over' || v.seats.some((s) => s.discards.length > 1)) return;
   clearTimeout(state.dealT);
-  $('deal').className = '';
-  void $('deal').offsetWidth;
-  playDeal($('deal'), v);
+  $('board').classList.remove('dealing');
+  void $('board').offsetWidth;
+  $('deal').innerHTML = diceHTML(v);
+  $('board').classList.add('dealing');
   if (state.mode !== 'demo') play('shuffle');
-  state.dealT = setTimeout(() => { $('deal').className = ''; $('deal').innerHTML = ''; }, 2300);
+  state.dealT = setTimeout(() => { $('board').classList.remove('dealing'); $('deal').innerHTML = ''; }, 2300);
 }
 
 function tick() {
@@ -290,9 +295,35 @@ function tick() {
 }
 setInterval(tick, 500);
 
+// 依畫面大小決定桌子尺寸與視角：橫向是坐在桌前的斜俯視，直向傾斜小一點
 function fitBoard() {
-  const h = $('me').offsetHeight;
-  $('board').style.setProperty('--meH', h + 4 + 'px');
+  const g = $('game'), side = g.classList.contains('with-ai') && innerWidth > 900 ? 284 : 0;
+  const W = innerWidth - side, H = innerHeight, land = W > H * 1.1;
+  g.classList.toggle('land', land); g.classList.toggle('port', !land);
+  const B = land ? Math.min(H * 1.07, W * 0.64) : Math.min(W * 0.985, (H - 290) * 1.05);
+  // 桌邊空間不夠放完整名牌時，省掉「電腦」標示，把位置留給名字
+  g.classList.toggle('tight', land && W / 2 - B * 0.62 < 150);
+  const st = g.style;
+  // 手牌：直向時依張數撐滿寬度，鳴牌後剩下的牌會變大
+  const n = Math.max(8, $('hand').querySelectorAll('.tiles .t').length);
+  const real = $('hand').querySelectorAll('.tiles .t').length;
+  const hw = land ? Math.min(W * 0.051, H * 0.092, 74) : Math.min((W - 14 - n) / (n + 0.25), 42);
+  // 自己的副露：副露越多縮得越小，永遠不超出畫面
+  const M = $('hand').querySelectorAll('.mymelds .meld').length;
+  const units = $('hand').querySelectorAll('.mymelds .t').length + $('hand').querySelectorAll('.mymelds .t.side').length * 0.37;
+  let mw = hw * (land ? 0.68 : 0.85);
+  if (M) {
+    const room = (land ? W - 32 - (real + 0.7) * (hw + 1) : W - 16) - (M - 1) * 6;
+    mw = Math.min(mw, room / units);
+  }
+  st.setProperty('--hw', hw.toFixed(2) + 'px');
+  st.setProperty('--mw', Math.max(12, mw).toFixed(2) + 'px');
+  // 直向用固定的預留高度，按鈕出現或消失時桌子不會上下跳
+  const top = 128, me = land ? $('me').offsetHeight : 160 + hw * 1.37 + H * 0.03;
+  const cy = land ? Math.max(B * 0.425, (H - me) * 0.5) : Math.max(top + B * 0.56, H - me - B * 0.57 - Math.max(8, (H - me - top - B * 1.13) * 0.35));
+  st.setProperty('--B', B.toFixed(1) + 'px');
+  st.setProperty('--W', W + 'px');
+  st.setProperty('--cy', cy.toFixed(1) + 'px');
 }
 addEventListener('resize', fitBoard);
 
@@ -302,6 +333,7 @@ $('hand').addEventListener('click', (e) => {
   if (!t || !v || !v.play || state.ui.auto || !t.classList.contains('ok')) return;
   const id = Number(t.dataset.id);
   if (state.ui.coarse && state.ui.selected !== id) { state.ui.selected = id; render(); return; }
+  state.ui.tapped = true;
   sendAct({ type: 'discard', id, riichi: state.ui.riichiMode || undefined });
 });
 
@@ -310,12 +342,15 @@ document.addEventListener('click', (e) => {
   if (!b) return;
   const v = state.view;
   const act = b.dataset.act;
+  if (state.menu && b.closest('.menu') && act !== 'speed' && act !== 'open') { state.menu = false; render(); }
   switch (act) {
     case 'riichi': state.ui.riichiMode = !state.ui.riichiMode; state.ui.selected = null; render(); break;
     case 'tsumo': case 'ron': case 'pon': case 'kan': case 'pass': case 'next': case 'restart':
       sendAct({ type: act }); break;
     case 'ankan': case 'kakan': sendAct({ type: act, kind: Number(b.dataset.kind) }); break;
     case 'chi': sendAct({ type: 'chi', ids: v.claim.opts.chi[Number(b.dataset.i)] }); break;
+    case 'menu': state.menu = !state.menu; render(); break;
+    case 'log': $('log').hidden = !$('log').hidden; break;
     case 'peek': state.ui.peek = true; render(); break;
     case 'auto': sendAct({ type: 'auto', on: !state.ui.auto }); break;
     case 'open': sendAct({ type: 'cfg', open: !state.extra.cfg.open }); break;
@@ -338,7 +373,6 @@ document.addEventListener('click', (e) => {
   }
 });
 
-$('btnLog').onclick = () => { $('log').hidden = !$('log').hidden; };
 
 addEventListener('beforeunload', (e) => {
   if (state.mode === 'host' && state.room && state.room.humans().length > 1) { e.preventDefault(); e.returnValue = ''; }

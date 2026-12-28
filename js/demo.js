@@ -89,7 +89,7 @@ const SCENES = {
     v.seats.forEach((s) => { s.hand = [T(HAKU)]; });
     v.seats[1].melds = fourKans(1, P(1));
     v.result = {
-      type: 'win', winner: 1, from: null, tsumo: true, winId: T(HAKU), yaku: longYaku, han: 21, fu: 30, yakuman: 0,
+      type: 'win', winner: 1, from: null, tsumo: true, winId: T(HAKU), yaku: longYaku, han: 20, fu: 30, yakuman: 0,
       label: '累計役滿', delta: [-16300, 52900, -8300, -8300], ura: [T(N), T(W), T(SO), T(E), T(HATSU)], matchEnd: false,
     };
     return { v };
@@ -117,6 +117,19 @@ const SCENES = {
     const v = baseView();
     v.phase = 'over';
     v.result = { type: 'draw', tenpai: [false, false, false, false], delta: [0, 0, 0, 0], matchEnd: true, ranking: [0, 2, 3, 1] };
+    return { v };
+  },
+  '一般副露＋整圈牌山＋封印': () => {
+    const v = baseView();
+    v.live = 62; v.dora = [T(E)]; v.honba = 0; v.sticks = 0;
+    v.seats.forEach((s, i) => {
+      const k = fourKans(i, [M(1), P(1), S(1), M(5)][i]);
+      s.melds = i === 0 ? [] : [k[1], { type: 'pon', tiles: k[2].tiles.slice(0, 3), from: (i + 3) % 4, called: k[2].tiles[2] }].slice(0, i === 1 ? 1 : 2);
+      s.handCount = 13 - s.melds.length * 3; s.riichi = false; s.discards = river(i + 1, 5);
+    });
+    v.hand = [T(M(1)), T(M(2)), T(M(3)), T(M(3), 2), T(M(4)), T(M(4), 2), T(M(4), 3), T(M(5)), T(M(6)), T(P(5)), T(P(5), 2), T(S(7)), T(S(8))];
+    v.drew = T(S(9)); v.play = { discard: [...v.hand, v.drew], tsumo: null, riichi: [], ankan: [], kakan: [] };
+    v.lastDiscard = null; v.ab.fx = [];
     return { v };
   },
   'AI 思考面板塞滿': () => {

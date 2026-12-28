@@ -8,6 +8,7 @@
 <meta name="theme-color" content="#f6ede1">
 <link rel="stylesheet" href="css/style.css">
 <link rel="stylesheet" href="css/theme.css">
+<link rel="stylesheet" href="css/table.css">
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
 </head>
 <body>
@@ -81,10 +82,11 @@
   </section>
 
   <section id="game" class="screen" hidden>
-    <div id="board" class="board"><div id="boardIn"></div><div id="deal" aria-hidden="true"></div></div>
+    <div id="stage"><div id="board" class="board"><div id="tableBase" class="lay"></div><div id="boardIn" class="lay"></div><div id="deal" class="lay" aria-hidden="true"></div></div></div>
+    <div id="seats"></div>
+    <div id="info"></div>
     <div id="me" class="me">
-      <div id="ability" class="ability" hidden></div>
-      <div id="actions" class="actions"></div>
+      <div class="bar"><div id="ability" class="ability" hidden></div><div id="actions" class="actions"></div></div>
       <div id="hand" class="hand"></div>
     </div>
     <div id="toast" class="toast"></div>
@@ -93,7 +95,6 @@
     <div id="abinfo" class="modal" hidden></div>
     <div id="tools" class="tools"></div>
     <div id="ai" class="aipanel" hidden></div>
-    <button id="btnLog" class="logbtn" title="紀錄">紀錄</button>
     <div id="log" class="log" hidden></div>
   </section>
 

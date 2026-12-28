@@ -42,7 +42,7 @@ h2 { font-size: 17px; margin: 0 0 10px; }
 .t {
   --w: 30px;
   position: relative; display: inline-flex; flex-direction: column; align-items: center; justify-content: center;
-  width: var(--w); height: calc(var(--w) * 1.36); flex: none;
+  width: var(--w); height: calc(var(--w) * 1.37); flex: none;
   background: linear-gradient(#fffef8, #ece4cf);
   border-radius: calc(var(--w) * .13);
   box-shadow: 0 calc(var(--w) * .07) 0 #b59f6e, 0 calc(var(--w) * .1) calc(var(--w) * .12) rgba(0,0,0,.35);
@@ -63,82 +63,13 @@ h2 { font-size: 17px; margin: 0 0 10px; }
 .t.z7 .h { color: #c0392b; }
 .t.z5 .h { width: 60%; height: 64%; border: calc(var(--w) * .07) solid #3f6fb5; border-radius: 3px; }
 .t.back { background: linear-gradient(135deg, #e3a43a, #c27a15); box-shadow: 0 calc(var(--w) * .07) 0 #f4ead2, 0 calc(var(--w) * .1) calc(var(--w) * .12) rgba(0,0,0,.35); }
-.t.side { transform: rotate(90deg); margin: 0 calc(var(--w) * .2); }
+.t .in { display: flex; flex-direction: column; align-items: center; justify-content: center; flex: none; width: var(--w); height: calc(var(--w) * 1.37); }
+/* 橫放的牌：外框直接是橫的，只轉牌面 */
+.t.side { width: calc(var(--w) * 1.37); height: var(--w); }
+.t.side .in { transform: rotate(90deg); }
 .t.ghost { opacity: .35; }
 .t.last { outline: calc(var(--w) * .08) solid #ffd84d; outline-offset: 1px; }
 .t.claimed { outline: calc(var(--w) * .1) solid #ff5c5c; }
-
-/* ---------- 桌面 ---------- */
-#game { display: flex; flex-direction: column; align-items: center; height: 100dvh; overflow: hidden; }
-.board {
-  --B: min(100vw, calc(100dvh - var(--meH, 150px)), 860px);
-  --ts: calc(var(--B) * .041);
-  position: relative; z-index: 1; width: var(--B); height: var(--B); flex: none; overflow: hidden;
-  background: radial-gradient(circle at 50% 50%, #1d6b48, #124a31 70%);
-  border-radius: 10px;
-}
-.quad { position: absolute; inset: 0; pointer-events: none; }
-.quad .river {
-  position: absolute; top: 67%; left: calc(50% - var(--ts) * 3.1); width: calc(var(--ts) * 6.4);
-  display: flex; flex-direction: column; gap: 0;
-}
-.quad .river .rrow { display: flex; gap: 0; align-items: center; height: calc(var(--ts) * 1.42); }
-.quad .river .t, .quad .zone .t { --w: var(--ts); }
-.quad .zone {
-  position: absolute; top: 86.5%; left: 14.5%; width: 84%; height: 12%;
-  display: flex; align-items: flex-end; justify-content: space-between; gap: calc(var(--ts) * .3);
-}
-.quad .backs { display: flex; gap: 1px; }
-.quad .melds { display: flex; gap: calc(var(--ts) * .35); align-items: flex-end; }
-.meld { display: flex; align-items: flex-end; gap: 0; }
-.quad .label {
-  position: absolute; top: 60.6%; left: 36%; width: 24.4%; text-align: center;
-  font-size: max(9px, calc(var(--B) * .019)); line-height: 1.5; white-space: nowrap; overflow: hidden;
-  padding: .2em .3em; border-radius: 6px;
-}
-.quad .label .w { display: inline-block; width: 1.4em; height: 1.4em; line-height: 1.4em; text-align: center; border-radius: 4px; background: #0b2d1f; margin-right: .3em; }
-.quad .label .w.dealer { background: #c8952c; color: #1b1406; }
-.quad .label .pts { margin-left: .4em; color: #ffe39a; }
-.quad .label .ai { font-size: .75em; color: #9db; margin-left: .2em; }
-.quad.turn .label { background: rgba(255, 216, 77, .22); box-shadow: 0 0 0 1px #ffd84d inset; }
-.quad .stick {
-  position: absolute; top: 65.2%; left: 42%; width: 16%; height: calc(var(--B) * .012);
-  background: #fff; border-radius: 99px; display: none;
-}
-.quad .stick::after { content: ""; position: absolute; left: 47%; top: 15%; width: 6%; height: 70%; border-radius: 50%; background: #d10000; }
-.quad.riichi .stick { display: block; }
-.quad .rhand { position: absolute; top: 86.5%; left: 3%; display: flex; gap: 1px; }
-.quad .rhand .t { --w: calc(var(--ts) * 1.05); }
-
-.center {
-  position: absolute; top: 39.5%; left: 39.5%; width: 21%; height: 21%;
-  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .3em;
-  font-size: max(9px, calc(var(--B) * .02)); background: rgba(0,0,0,.22); border-radius: 8px; text-align: center;
-}
-.center .round { font-size: 1.3em; font-weight: 700; }
-.center .sub { color: #bfe2cf; font-size: .9em; }
-.center .dora { display: flex; gap: 2px; align-items: center; }
-.center .dora .t { --w: calc(var(--B) * .03); }
-.center .timer { color: #ffd84d; font-weight: 700; }
-
-/* ---------- 自己 ---------- */
-.me { position: relative; z-index: 3; width: min(100vw, 980px); padding: 6px 6px max(8px, env(safe-area-inset-bottom)); flex: none; }
-.actions { position: relative; z-index: 2; display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; min-height: 44px; align-items: center; }
-.actions button { padding: 8px 16px; font-weight: 700; font-size: 16px; }
-.actions .ron { background: #c0392b; border-color: #ff7b6b; color: #fff; }
-.actions .call { background: #2f6db5; border-color: #6ea6ea; color: #fff; }
-.actions .riichi.on { background: #ffd84d; color: #222; }
-.actions .chiopt { display: inline-flex; gap: 2px; align-items: center; padding: 4px 8px; }
-.actions .chiopt .t { --w: 22px; margin: 0; }
-.actions .info { font-size: 14px; color: #cfe0d6; }
-.actions .info .t { --w: 18px; vertical-align: middle; margin: 0 1px; }
-.hand { position: relative; z-index: 1; display: flex; justify-content: center; align-items: flex-end; gap: 2px; margin-top: 16px; min-height: 70px; }
-.hand .t { --w: min(5.9vw, 50px, 8vh); cursor: pointer; transition: transform .08s; }
-.hand .t.drew { margin-left: min(2.4vw, 16px); }
-.hand .t.sel { transform: translateY(-22%); }
-.hand .t.dis { filter: brightness(.55); cursor: default; }
-.hand .t.ok:hover { transform: translateY(-12%); }
-.hand.waiting .t { cursor: default; }
 
 /* ---------- 浮動提示／彈窗 ---------- */
 .toast {
@@ -163,27 +94,8 @@ h2 { font-size: 17px; margin: 0 0 10px; }
 .modal .dl { display: flex; gap: 4px; align-items: center; flex-wrap: wrap; font-size: 14px; }
 .modal .dl .t { --w: 22px; }
 .modal .btns { display: flex; gap: 10px; justify-content: flex-end; margin-top: 12px; }
-.logbtn { position: fixed; right: 6px; top: 6px; padding: 4px 10px; font-size: 13px; opacity: .8; z-index: 5; }
 .log { position: fixed; left: 6px; top: 40px; width: 230px; max-height: 50vh; overflow: auto; background: rgba(8, 30, 22, .92); border: 1px solid #2c5a46; border-radius: 8px; padding: 8px; font-size: 13px; line-height: 1.5; z-index: 5; }
 .status { position: fixed; left: 6px; top: 6px; font-size: 12px; opacity: .75; z-index: 5; }
-@media (max-height: 500px) {
-  .actions { min-height: 34px; }
-  .actions button { padding: 4px 12px; font-size: 14px; }
-  .hand { margin-top: 10px; min-height: 0; }
-}
-
-/* ---------- 託管／AI 面板 ---------- */
-.tools { position: fixed; left: 6px; top: 6px; display: flex; gap: 6px; z-index: 6; flex-wrap: nowrap; }
-/* 橫向畫面：工具列直排放在牌桌左側空白 */
-@media (min-aspect-ratio: 5/4) { .tools { flex-direction: column; align-items: stretch; } }
-/* 直向畫面：牌桌往下讓出工具列 */
-@media (max-aspect-ratio: 5/4) {
-  #game { padding-top: 38px; }
-  .board { --B: min(100vw, calc(100dvh - var(--meH, 150px) - 38px), 860px); }
-  .tools button, .logbtn { padding: 4px 8px; font-size: 12px; }
-}
-.tools button { padding: 4px 10px; font-size: 13px; opacity: .92; }
-.tools button.on { background: #ffd84d; color: #222; border-color: #ffe9a0; }
 .aipanel {
   position: fixed; right: 6px; top: 40px; bottom: 8px; width: 270px; overflow: auto; z-index: 6;
   background: rgba(8, 30, 22, .94); border: 1px solid #2c5a46; border-radius: 10px; padding: 8px; font-size: 13px;
@@ -208,14 +120,3 @@ h2 { font-size: 17px; margin: 0 0 10px; }
 .demobar { position: fixed; left: 6px; bottom: 6px; z-index: 30; display: flex; gap: 6px; }
 .demobar select, .demobar button { padding: 4px 8px; font-size: 13px; background: #3a2a05; border-color: #c8952c; }
 
-/* 名牌：名字過長時省略，點數一定看得到 */
-.quad .label { display: flex; align-items: center; justify-content: center; }
-.quad .label .nm { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.quad .label .w, .quad .label .pts, .quad .label .ai { flex: none; }
-/* 寬螢幕開 AI 面板時，牌桌讓出右側空間 */
-@media (min-width: 901px) {
-  #game.with-ai { padding-right: 284px; padding-left: 96px; }
-  #game.with-ai .board { --B: min(calc(100vw - 386px), calc(100dvh - var(--meH, 150px)), 860px); }
-  #game.with-ai .me { width: min(calc(100vw - 386px), 980px); }
-  #game.with-ai .hand .t { --w: min(calc((100vw - 386px) * .059), 50px, 8vh); }
-}
