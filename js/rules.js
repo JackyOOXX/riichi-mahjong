@@ -86,41 +86,64 @@ export function waitsOf(c, meldCount) {
 }
 
 // ---------- 向聽數 ----------
+// 每個花色獨立算「m 面子、有無雀頭時最多幾個搭子」並快取，再合併四個花色
+const suitMemo = new Map();
+function suitTable(c, from, len) {
+  let key = len;
+  for (let i = 0; i < len; i++) key = key * 5 + c[from + i];
+  let tb = suitMemo.get(key);
+  if (tb) return tb;
+  const cc = c.slice(from, from + len);
+  tb = new Int8Array(10).fill(-1); // [雀頭*5 + 面子] = 最多搭子數
+  const seq = len === 9;
+  const rec = (i, m, t, p) => {
+    while (i < len && cc[i] === 0) i++;
+    if (i === len) { if (tb[p * 5 + m] < t) tb[p * 5 + m] = t; return; }
+    if (cc[i] >= 3 && m < 4) { cc[i] -= 3; rec(i, m + 1, t, p); cc[i] += 3; }
+    if (seq && i <= 6 && cc[i + 1] && cc[i + 2] && m < 4) {
+      cc[i]--; cc[i + 1]--; cc[i + 2]--; rec(i, m + 1, t, p); cc[i]++; cc[i + 1]++; cc[i + 2]++;
+    }
+    if (cc[i] >= 2) {
+      cc[i] -= 2;
+      if (!p) rec(i, m, t, 1);
+      rec(i, m, t + 1, p);
+      cc[i] += 2;
+    }
+    if (seq && i <= 7 && cc[i + 1]) { cc[i]--; cc[i + 1]--; rec(i, m, t + 1, p); cc[i]++; cc[i + 1]++; }
+    if (seq && i <= 6 && cc[i + 2]) { cc[i]--; cc[i + 2]--; rec(i, m, t + 1, p); cc[i]++; cc[i + 2]++; }
+    cc[i]--; rec(i, m, t, p); cc[i]++;
+  };
+  rec(0, 0, 0, 0);
+  if (suitMemo.size > 60000) suitMemo.clear();
+  suitMemo.set(key, tb);
+  return tb;
+}
+
 export function shanten(c, meldCount) {
   const need = 4 - meldCount;
-  let best = 2 * need;
-  const cc = c.slice();
-  function rec(i, m, t, p) {
-    while (i < 34 && cc[i] === 0) i++;
-    if (i === 34) {
-      const tt = Math.min(t, need - m);
-      const s = 2 * need - 2 * m - tt - p;
-      if (s < best) best = s;
-      return;
-    }
-    if (cc[i] >= 3 && m < need) {
-      cc[i] -= 3; rec(i, m + 1, t, p); cc[i] += 3;
-    }
-    if (i < 27 && i % 9 <= 6 && cc[i + 1] && cc[i + 2] && m < need) {
-      cc[i]--; cc[i + 1]--; cc[i + 2]--;
-      rec(i, m + 1, t, p);
-      cc[i]++; cc[i + 1]++; cc[i + 2]++;
-    }
-    if (!p && cc[i] >= 2) {
-      cc[i] -= 2; rec(i, m, t, 1); cc[i] += 2;
-    }
-    if (m + t < need) {
-      if (cc[i] >= 2) { cc[i] -= 2; rec(i, m, t + 1, p); cc[i] += 2; }
-      if (i < 27 && i % 9 <= 7 && cc[i + 1]) {
-        cc[i]--; cc[i + 1]--; rec(i, m, t + 1, p); cc[i]++; cc[i + 1]++;
-      }
-      if (i < 27 && i % 9 <= 6 && cc[i + 2]) {
-        cc[i]--; cc[i + 2]--; rec(i, m, t + 1, p); cc[i]++; cc[i + 2]++;
+  let cur = new Int8Array(10).fill(-1);
+  cur[0] = 0;
+  for (let s = 0; s < 4; s++) {
+    const tb = suitTable(c, s * 9, s === 3 ? 7 : 9);
+    const nx = new Int8Array(10).fill(-1);
+    for (let a = 0; a < 10; a++) {
+      if (cur[a] < 0) continue;
+      for (let b = 0; b < 10; b++) {
+        if (tb[b] < 0 || (a >= 5 && b >= 5)) continue;
+        const m = (a % 5) + (b % 5);
+        if (m > need) continue;
+        const i = (a >= 5 || b >= 5 ? 5 : 0) + m;
+        if (nx[i] < cur[a] + tb[b]) nx[i] = cur[a] + tb[b];
       }
     }
-    cc[i]--; rec(i, m, t, p); cc[i]++;
+    cur = nx;
   }
-  rec(0, 0, 0, 0);
+  let best = 2 * need;
+  for (let i = 0; i < 10; i++) {
+    if (cur[i] < 0) continue;
+    const m = i % 5;
+    best = Math.min(best, 2 * need - 2 * m - Math.min(cur[i], need - m) - (i >= 5 ? 1 : 0));
+  }
   if (meldCount === 0) {
     let pairs = 0, kinds = 0, yao = 0, yaoPair = 0;
     for (let k = 0; k < 34; k++) {

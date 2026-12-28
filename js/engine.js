@@ -1,6 +1,7 @@
 // 立直麻將對局引擎（由房主端執行，純邏輯、可在 node 測試）
 import { shuffled, kindOf, isRed, sortIds, countsOf, doraFromIndicator, kindName, WIND_NAMES } from './tiles.js';
 import { agari, isAgariShape, waitsOf, payments } from './rules.js';
+import * as abi from './abilities.js';
 
 export class Game {
   constructor(opts = {}) {
@@ -17,6 +18,8 @@ export class Game {
     this.seq = 0;
     this.lastAct = null;
     this.log = [];
+    this.names = opts.names || null;
+    this.ab = opts.abilities ? abi.initAb(opts.abilities) : null; // null = 一般模式
   }
 
   seatWind(s) { return (s - this.dealer + 4) % 4; }
@@ -59,6 +62,7 @@ export class Game {
     this.lastDiscard = null;
     this.log = [];
     for (let r = 0; r < 13; r++) for (let i = 0; i < 4; i++) this.hands[(this.dealer + i) % 4].push(this.live.shift());
+    abi.onHandStart(this);
     for (let i = 0; i < 4; i++) this.hands[i] = sortIds(this.hands[i]);
     this._log(`── ${this.roundLabel()} 開始 ──`);
     this._draw(this.dealer, false);
@@ -69,6 +73,7 @@ export class Game {
 
   _draw(s, rinshan) {
     if (!rinshan && this.live.length === 0) { this._ryuukyoku(); return; }
+    abi.beforeDraw(this, s, rinshan);
     let id;
     if (rinshan) {
       id = this.dead.rinshan.shift();
@@ -82,6 +87,7 @@ export class Game {
     this.rinshanFlag = rinshan;
     this.afterCall = false;
     this.kuikae = [];
+    abi.afterDraw(this, s);
   }
 
   // 去掉某張後的手牌種類
@@ -110,10 +116,16 @@ export class Game {
       tenhou: tsumo && s === this.dealer && this.firstGo[s] && !this.anyCall,
       chiihou: tsumo && s !== this.dealer && this.firstGo[s] && !this.anyCall,
       dora: countK(this.doraKinds()),
-      ura: this.riichi[s] ? countK(this.uraKinds()) : 0,
+      ura: this.riichi[s] && !extra.noUra ? countK(this.uraKinds()) : 0,
       aka: allIds.filter(isRed).length,
     };
     return agari(ctx);
+  }
+
+  // 能不能和的預先判斷：不含裏寶牌（避免按鈕洩漏裏寶牌），並檢查最低翻數
+  _canWin(s, winKind, tsumo, extra = {}) {
+    const r = this._agariFor(s, winKind, tsumo, { ...extra, noUra: true });
+    return r && (r.yakuman || r.han >= abi.minHan(this, s)) ? { han: r.han, fu: r.fu, label: r.label, yakuman: r.yakuman } : null;
   }
 
   _waits(s) { return waitsOf(countsOf(this.hands[s]), this.melds[s].length); }
@@ -136,8 +148,7 @@ export class Game {
       if (!o.discard.length) o.discard = h.slice();
     }
     if (!this.afterCall && this.justDrew != null) {
-      const r = this._agariFor(s, kindOf(this.justDrew), true);
-      if (r) o.tsumo = { han: r.han, fu: r.fu, label: r.label, yakuman: r.yakuman };
+      o.tsumo = this._canWin(s, kindOf(this.justDrew), true);
     }
     const menzen = this.melds[s].every((m) => m.type === 'ankan');
     if (!this.afterCall && !this.riichi[s] && menzen && this.points[s] >= 1000 && this.live.length >= 4) {
@@ -197,6 +208,7 @@ export class Game {
 
   _actPlay(s, a) {
     const o = this.playOptions(s);
+    if (a.type === 'seal') return !!this.ab && abi.doSeal(this, s, a.target);
     if (a.type === 'discard') {
       if (!o.discard.includes(a.id)) return false;
       const k = kindOf(a.id);
@@ -207,13 +219,15 @@ export class Game {
       this.discards[s].push({ id: a.id, riichi: !!a.riichi, called: false });
       if (a.riichi) {
         this.pendingRiichi = { seat: s, double: this.firstGo[s] && !this.anyCall };
-        this._say(s, '立直', `${this.nameOf(s)} 立直`);
+        if (this.ab && this.ab.ghostOn[s] && !this.ab.sealed[s]) this.ab.hidRiichi[s] = true; // 薄影：不宣告
+        else this._say(s, '立直', `${this.nameOf(s)} 立直`);
       }
       this.firstGo[s] = false;
       this.justDrew = null;
       this.afterCall = false;
       this.kuikae = [];
       this.lastDiscard = { id: a.id, from: s };
+      abi.onDiscard(this, s, a.id);
       this._openClaims(a.id, s, 'discard');
       return true;
     }
@@ -243,6 +257,7 @@ export class Game {
     this.kanCount++;
     this.anyCall = true;
     this.ippatsu = [false, false, false, false];
+    abi.onCall(this, s, text !== '暗槓');
     this._revealDora();
     this._say(s, '槓', `${this.nameOf(s)} ${text}`);
     this._draw(s, true);
@@ -271,8 +286,8 @@ export class Game {
         shapeWin.push(s);
         const furiten = this.tempFuriten[s] || this.riichiFuriten[s] || this._discardFuriten(s);
         if (!furiten) {
-          const r = this._agariFor(s, k, false, { ronId: id, chankan: kind === 'chankan' });
-          if (r) o.ron = { han: r.han, fu: r.fu, label: r.label, yakuman: r.yakuman };
+          const r = this._canWin(s, k, false, { ronId: id, chankan: kind === 'chankan' });
+          if (r) o.ron = r;
         }
       }
       if (kind === 'discard' && this.live.length > 0 && !this.riichi[s]) {
@@ -377,6 +392,7 @@ export class Game {
     this.claim = null;
     this.anyCall = true;
     this.ippatsu = [false, false, false, false];
+    abi.onCall(this, s, true);
     const disc = this.discards[cl.from];
     disc[disc.length - 1].called = true;
     const k = cl.k;
@@ -445,6 +461,7 @@ export class Game {
       ura: this.riichi[s] ? this.dead.ura.slice(0, this.doraCount) : null,
       renchan: isDealer,
     };
+    abi.onHandEnd(this, s);
     this._finishHand();
   }
 
@@ -457,6 +474,7 @@ export class Game {
     this.phase = 'end';
     this.result = { type: 'draw', tenpai, delta, renchan: tenpai[this.dealer] };
     this._say(null, '流局', '流局');
+    abi.onHandEnd(this, null);
     this._finishHand();
   }
 
@@ -507,8 +525,8 @@ export class Game {
       handCount: this.hands[i].length,
       hand: reveal || i === s ? null : undefined,
       melds: this.melds[i].map((m) => ({ type: m.type, tiles: m.tiles, from: m.from, called: m.called })),
-      discards: this.discards[i],
-      riichi: this.riichi[i] > 0,
+      discards: abi.seenDiscards(this, s, i),
+      riichi: abi.seenRiichi(this, s, i),
       wind: this.seatWind(i),
     }));
     if (reveal) seats.forEach((x, i) => { x.hand = sortIds(this.hands[i]); });
@@ -518,17 +536,20 @@ export class Game {
       drew = this.justDrew;
       hand.splice(hand.indexOf(drew), 1);
     }
+    // 沒被發現的立直：別人看到的點數與供託也維持原樣
+    const secret = [0, 1, 2, 3].filter((i) => this.riichi[i] && !abi.seenRiichi(this, s, i));
     const v = {
       you: s,
       phase: this.phase,
       turn: this.turn,
       dealer: this.dealer,
       roundLabel: this.roundLabel(),
+      lastHand: this.roundWind === this.rounds - 1 && (this.dealer - this.startDealer + 4) % 4 === 3,
       honba: this.honba,
-      sticks: this.sticks,
+      sticks: this.sticks - secret.length,
       live: this.live.length,
       dora: this.dead.ind.slice(0, this.doraCount),
-      points: this.points.slice(),
+      points: this.points.map((p, i) => p + (secret.includes(i) ? 1000 : 0)),
       seats,
       hand,
       drew,
@@ -538,6 +559,7 @@ export class Game {
       play: this.playOptions(s),
       claim: null,
       result: this.result,
+      ab: abi.abView(this, s),
     };
     const co = this.claimOptions(s);
     if (co) v.claim = { opts: co, id: this.claim.id, from: this.claim.from, kind: this.claim.kind };

@@ -1,13 +1,14 @@
 // 電腦玩家：牌效（向聽＋進張）為主，對手立直時簡單防守
 // AI 只看得到自己的手牌與場上公開資訊（捨牌、副露、寶牌指示），不偷看別人手牌
-import { kindOf, countsOf, isYaochu, isDragon, kindName } from './tiles.js';
+import { kindOf, countsOf, isYaochu, isDragon, isRed, kindName } from './tiles.js';
 import { shanten, waitsOf } from './rules.js';
+import { active, seenRiichi, seenDiscards, sealTargets } from './abilities.js';
 
 function unseen(g, s) {
   const u = new Array(34).fill(4);
   for (const id of g.hands[s]) u[kindOf(id)]--;
   for (let i = 0; i < 4; i++) {
-    for (const d of g.discards[i]) if (!d.called) u[kindOf(d.id)]--;
+    for (const d of seenDiscards(g, s, i)) if (!d.called && d.id >= 0) u[kindOf(d.id)]--;
     for (const m of g.melds[i]) for (const id of m.tiles) u[kindOf(id)]--;
   }
   for (const id of g.dead.ind.slice(0, g.doraCount)) u[kindOf(id)]--;
@@ -48,6 +49,68 @@ function evalDiscards(c, mc, allowedKinds, u, safety) {
   return cands;
 }
 
+// 依自己的異能調整捨牌順序（只用自己看得到的資訊）
+function abilityOrder(g, s, cands, c, mc) {
+  if (!g.ab) return '';
+  if (active(g, s, 'dora')) {
+    const dk = g.doraKinds();
+    const cost = (x) => x.sh + (dk.includes(x.k) || (x.k < 27 && x.k % 9 === 4 && g.hands[s].filter((id) => kindOf(id) === x.k).every(isRed)) ? 1 : 0);
+    cands.sort((a, b) => cost(a) - cost(b));
+    return '';
+  }
+  const known = g.ab.known[s];
+  if (active(g, s, 'seer') && known.length) {
+    for (const x of cands) {
+      c[x.k]--;
+      for (const id of known) c[kindOf(id)]++;
+      // 看得到的牌進來之後，最好能到幾向聽
+      let best = 99;
+      const go = (left, from) => {
+        if (!left) { best = Math.min(best, shanten(c, mc)); return; }
+        for (let k = from; k < 34; k++) if (c[k]) { c[k]--; go(left - 1, k); c[k]++; }
+      };
+      go(known.length, 0);
+      for (const id of known) c[kindOf(id)]--;
+      c[x.k]++;
+      x.future = best;
+    }
+    const top = cands[0].k;
+    cands.sort((a, b) => a.future - b.future || a.sh - b.sh || (b.uk ?? -1) - (a.uk ?? -1));
+    if (cands[0].k !== top) return `（預知接下來會摸到 ${known.map((id) => kindName(kindOf(id))).join('、')}）`;
+    return '';
+  }
+  if (active(g, s, 'badwait') && cands[0].sh === 0) {
+    const nw = (x) => { c[x.k]--; const n = waitsOf(c, mc).length; c[x.k]++; return n; };
+    const one = cands.filter((x) => x.sh === 0 && x.uk > 0 && nw(x) === 1);
+    if (one.length && cands[0].uk <= 5) { cands.splice(cands.indexOf(one[0]), 1); cands.unshift(one[0]); }
+    return '';
+  }
+  if (g.ab.ids[s] === 'harvest' && !g.discards[s].length) {
+    const pl = g.ab.planted[s];
+    const v = (x) => (x.k >= 27 ? (pl.includes(x.k) ? 3 : 0) + (isDragon(x.k) ? 2 : 1) : 0);
+    cands.sort((a, b) => a.sh - b.sh || v(b) - v(a));
+  }
+  return '';
+}
+
+// 封印的時機：挑這一局最有威脅的異能
+function pickSeal(g, s) {
+  const t = sealTargets(g, s);
+  if (!t.length) return null;
+  const heat = (i) => {
+    const id = g.ab.ids[i];
+    const last = g.roundWind === g.rounds - 1 && (g.dealer - g.startDealer + 4) % 4 === 3;
+    if (id === 'north') return g.seatWind(i) === 3 ? 3 : 0;
+    if (id === 'east') return g.roundWind === 0 && g.discards[i].length < 3 ? 3 : 0;
+    if (id === 'harvest') return last ? 3 : 0;
+    if (id === 'streak') return 1 + g.ab.streak[i];
+    if (id === 'dora') return g.ab.doraOff[i] ? 0 : 2;
+    return 2;
+  };
+  t.sort((a, b) => heat(b) - heat(a) || g.points[b] - g.points[a]);
+  return heat(t[0]) >= 2 ? t[0] : null;
+}
+
 function isYakuhaiFor(g, s, k) {
   return isDragon(k) || k === 27 + g.seatWind(s) || k === 27 + g.roundWind;
 }
@@ -57,6 +120,8 @@ export function botThink(g, s) {
   if (g.phase === 'play' && g.turn === s) {
     const o = g.playOptions(s);
     if (o.tsumo) return { a: { type: 'tsumo' }, why: `自摸和了！${o.tsumo.label || o.tsumo.han + '翻'}` };
+    const st = g.ab ? pickSeal(g, s) : null;
+    if (st != null) return { a: { type: 'seal', target: st }, why: `封印 ${g.nameOf(st)} 這一局的異能` };
     if (o.ankan.length) return { a: { type: 'ankan', kind: o.ankan[0] }, why: `四張 ${kindName(o.ankan[0])} → 暗槓（多一張寶牌、不影響門清）` };
     if (g.riichi[s]) return { a: { type: 'discard', id: g.justDrew }, why: `立直中，摸到 ${kindName(kindOf(g.justDrew))} 不能和 → 摸切` };
     if (o.kakan.length) return { a: { type: 'kakan', kind: o.kakan[0] }, why: `已碰的 ${kindName(o.kakan[0])} 摸到第四張 → 加槓` };
@@ -64,18 +129,19 @@ export function botThink(g, s) {
     const mc = g.melds[s].length;
     const u = unseen(g, s);
     const allowed = [...new Set(o.discard.map(kindOf))];
-    const riichers = [0, 1, 2, 3].filter((i) => i !== s && g.riichi[i]);
+    const riichers = [0, 1, 2, 3].filter((i) => i !== s && seenRiichi(g, s, i));
     const curSh = Math.min(...allowed.map((k) => { c[k]--; const v = shanten(c, mc); c[k]++; return v; }));
     let safety = null;
     if (riichers.length && curSh >= 2) {
       safety = (k) => {
-        if (riichers.every((r) => g.discards[r].some((d) => kindOf(d.id) === k))) return 0;
+        if (riichers.every((r) => seenDiscards(g, s, r).some((d) => d.id >= 0 && kindOf(d.id) === k))) return 0;
         if (k >= 27) return u[k] <= 1 ? 1 : 2;
         if (isYaochu(k)) return 3;
         return 4;
       };
     }
     const cands = evalDiscards(c, mc, allowed, u, safety);
+    const abNote = safety ? '' : abilityOrder(g, s, cands, c, mc);
     const best = cands[0];
     const ids = o.discard.filter((id) => kindOf(id) === best.k);
     const id = ids.find((x) => !(x === 16 || x === 52 || x === 88)) ?? ids[0]; // 保留赤牌
@@ -89,7 +155,7 @@ export function botThink(g, s) {
     if (safety) {
       why = `${g.names ? riichers.map((r) => g.names[r]).join('、') : '對手'} 立直，自己還 ${curSh} 向聽 → 棄和防守，打${SAFE_NAME[best.safe]} ${name}`;
     } else {
-      why = `${shName(best.sh)}，打 ${name}，進張 ${best.uk} 張`;
+      why = `${shName(best.sh)}，打 ${name}，進張 ${best.uk ?? '—'} 張${abNote}`;
       const alt = cands.filter((x) => x.sh === best.sh && x.k !== best.k);
       if (alt.length && alt[0].uk === best.uk) why += `（和 ${kindName(alt[0].k)} 進張一樣${best.tie && !alt[0].tie ? '，先丟么九字牌' : ''}）`;
     }

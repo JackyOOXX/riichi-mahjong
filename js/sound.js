@@ -1,6 +1,5 @@
 // 基礎音效：全部用 Web Audio API 即時合成，不使用任何外部音檔，沒有版權／授權問題
-const VOLS = [0.9, 0.35, 0];
-let level = Math.min(2, Math.max(0, Number(localStorage.getItem('rmj-sound') ?? 0)));
+let volume = 0.6;
 let ctx = null, master = null, noiseBuf = null;
 
 function noise(ac) {
@@ -125,27 +124,21 @@ export function unlock() {
       const AC = window.AudioContext || window.webkitAudioContext;
       if (!AC) return;
       ctx = new AC();
-      master = chain(ctx, ctx.destination, VOLS[level]);
+      master = chain(ctx, ctx.destination, volume);
     }
     if (ctx.state === 'suspended') ctx.resume();
   } catch (e) { /* 瀏覽器不支援就安靜 */ }
 }
 
 export function play(name) {
-  if (!VOLS[level] || !SOUNDS[name]) return;
+  if (!volume || !SOUNDS[name]) return;
   if (!ctx) unlock();
   if (!ctx || ctx.state !== 'running') return;
   try { SOUNDS[name](ctx, master, ctx.currentTime + 0.01); } catch (e) { /* */ }
 }
 
-export function cycleLevel() {
-  level = (level + 1) % VOLS.length;
-  localStorage.setItem('rmj-sound', String(level));
-  if (master) master.gain.value = VOLS[level];
-  if (VOLS[level]) { unlock(); play('draw'); }
-  return level;
-}
-export const levelLabel = () => ['音效：大', '音效：小', '音效：關'][level];
+export const getCtx = () => ctx;
+export function setSfx(v) { volume = v; if (master) master.gain.value = v; }
 
 // 測試用：離線算出波形，回傳峰值與長度
 export async function analyze(name) {

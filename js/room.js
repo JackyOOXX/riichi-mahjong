@@ -1,17 +1,20 @@
 // 房主端的房間控制：座位、電腦代打、計時、把各家視角送出去
 import { Game } from './engine.js';
 import { botThink } from './bot.js';
+import { AB, active, randomAbilities } from './abilities.js';
 
 const BOT_NAMES = ['小林', '小鳥', '小狐'];
 const PLAY_MS = 45000;
 const CLAIM_MS = 15000;
+const VOICE_IDS = ['metan', 'sora', 'zunda', 'metan2'];
 const SPEED = { slow: 1400, mid: 650, fast: 180 };
 
 export class Room {
-  constructor({ hostName, rounds }) {
+  constructor({ hostName, rounds, abilities = false, prefs = null }) {
     this.rounds = rounds;
+    this.abilities = !!abilities; // 異能模式
     // seat: { name, kind: 'local'|'remote'|'bot', key, deliver, wasHuman }
-    this.seats = [{ name: hostName, kind: 'local', key: 'local', deliver: null }, null, null, null];
+    this.seats = [{ name: hostName, kind: 'local', key: 'local', deliver: null, ...this._prefs(prefs) }, null, null, null];
     this.game = null;
     this.timer = null;
     this.deadline = 0;
@@ -38,11 +41,27 @@ export class Room {
     return r.a;
   }
 
+  // 玩家送來的偏好：pick = 想用的異能（null 為隨機）、voice = 配音
+  _prefs(p) {
+    p = p || {};
+    return { pick: Object.hasOwn(AB, p.ability) ? p.ability : null, voice: VOICE_IDS.includes(p.voice) ? p.voice : null };
+  }
+  // 開局時分配：玩家選的優先，其餘隨機且盡量不重複
+  _assign() {
+    const pool = randomAbilities(Math.random, this.seats.map((s) => s.pick).filter(Boolean));
+    const used = this.seats.map((s) => s.voice);
+    const spare = VOICE_IDS.filter((v) => !used.includes(v));
+    for (const s of this.seats) {
+      s.ability = this.abilities ? s.pick || pool.shift() : null;
+      if (!s.voice) s.voice = spare.shift() || 'metan';
+    }
+  }
+
   setLocalDeliver(fn) { this.seats[0].deliver = fn; }
   humans() { return this.seats.filter((s) => s && s.kind !== 'bot'); }
   seatOfKey(key) { return this.seats.findIndex((s) => s && s.key === key && s.kind !== 'bot'); }
 
-  join(name, key, deliver) {
+  join(name, key, deliver, prefs) {
     name = String(name || '玩家').slice(0, 12);
     let idx = -1;
     if (!this.game) {
@@ -61,7 +80,8 @@ export class Room {
     }
     if (idx < 0) return { ok: false, reason: '房間已滿' };
     const prev = this.seats[idx];
-    this.seats[idx] = { name, kind: 'remote', key, deliver };
+    const p = this._prefs(prefs);
+    this.seats[idx] = { name, kind: 'remote', key, deliver, ...p, voice: p.voice || (prev && prev.voice) || null, ability: prev ? prev.ability : null };
     if (this.game) {
       this.game.names[idx] = name;
       this.game._log(`${name} ${prev && prev.wasHuman === name ? '重新連線' : '加入，接手 ' + prev.name}`);
@@ -74,7 +94,7 @@ export class Room {
     if (idx < 0) return;
     const s = this.seats[idx];
     if (!this.game) { this.seats[idx] = null; this.update(); return; }
-    this.seats[idx] = { name: s.name, kind: 'bot', wasHuman: s.name, key: null, deliver: null };
+    this.seats[idx] = { ...s, auto: false, kind: 'bot', wasHuman: s.name, key: null, deliver: null };
     this.game._log(`${s.name} 斷線，由電腦代打`);
     this.update();
   }
@@ -82,8 +102,8 @@ export class Room {
   start() {
     let b = 0;
     for (let i = 0; i < 4; i++) if (!this.seats[i]) this.seats[i] = { name: BOT_NAMES[b++], kind: 'bot' };
-    this.game = new Game({ rounds: this.rounds });
-    this.game.names = this.seats.map((s) => s.name);
+    this._assign();
+    this.game = new Game({ rounds: this.rounds, names: this.seats.map((s) => s.name), abilities: this.abilities ? this.seats.map((s) => s.ability) : null });
     this.game.startHand();
     this.update();
   }
@@ -95,7 +115,14 @@ export class Room {
   }
 
   action(seat, a) {
-    if (!this.game || seat < 0) return;
+    if (seat < 0) return;
+    // 等待中或終局後都能改異能與配音，下一場生效
+    if (a && a.type === 'pref') {
+      Object.assign(this.seats[seat], this._prefs(a));
+      if (!this.game) this.update();
+      return;
+    }
+    if (!this.game) return;
     if (a && a.type === 'auto') {
       this.seats[seat].auto = !!a.on;
       this.game._log(`${this.seats[seat].name} ${a.on ? '開啟' : '關閉'}託管`);
@@ -122,7 +149,7 @@ export class Room {
   }
 
   lobbyMsg() {
-    return { t: 'lobby', seats: this.seats.map((s) => (s ? { name: s.name, kind: s.kind } : null)), rounds: this.rounds };
+    return { t: 'lobby', seats: this.seats.map((s) => (s ? { name: s.name, kind: s.kind, pick: s.pick } : null)), rounds: this.rounds, abilities: this.abilities };
   }
 
   update() {
@@ -188,6 +215,7 @@ export class Room {
     return {
       names: this.seats.map((s) => s.name),
       kinds: this.seats.map((s) => s.kind),
+      voices: this.seats.map((s) => s.voice),
       autos: this.seats.map((s) => !!s.auto),
       rounds: this.rounds,
     };
@@ -209,6 +237,12 @@ export class Room {
         // 看 AI 思考：單人時全部電腦；連線時只看自己託管的那家
         aiLog: (spec && this.cfg.think ? this.aiLog : this.aiLog.filter((e) => e.seat === i)).slice(-14),
       };
+      // 牌理至上：輪到自己時提示最有效率的捨牌
+      const g = this.game;
+      if (active(g, i, 'logic') && g.phase === 'play' && g.turn === i && !g.riichi[i]) {
+        const r = botThink(g, i);
+        if (r && r.cands) extra.hint = r.cands.slice(0, 3).map((x) => ({ k: x.k, sh: x.sh, uk: x.uk }));
+      }
       s.deliver({ t: 'view', v, room: info, timeLeft: left, extra });
     });
   }

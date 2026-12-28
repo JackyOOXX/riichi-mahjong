@@ -1,7 +1,9 @@
 // 入口：大廳、PeerJS 連線、事件處理
 import { Room } from './room.js';
-import { renderBoard, renderMe, renderResult, renderTools, renderAI } from './ui.js';
-import { unlock, play, cycleLevel, levelLabel } from './sound.js';
+import { renderBoard, renderMe, renderResult, renderTools, renderAI, renderAbility, renderAbInfo, renderPicker, renderSound, stampHTML } from './ui.js';
+import { unlock, play } from './sound.js';
+import { VOICES, vol, setVol, setBgm, onUnlock, preload, say, audioState } from './audio.js';
+import { AB } from './abilities.js';
 
 const PREFIX = 'rmj-online-v1-';
 const $ = (id) => document.getElementById(id);
@@ -22,6 +24,24 @@ const state = {
   showAI: null,
   lastMsgAt: 0,
 };
+
+// ---------- 偏好：模式、異能、配音 ----------
+const prefs = {
+  ability: AB[localStorage.getItem('rmj-ability')] ? localStorage.getItem('rmj-ability') : null,
+  voice: VOICES.some((x) => x.id === localStorage.getItem('rmj-voice')) ? localStorage.getItem('rmj-voice') : 'metan',
+};
+let mode = localStorage.getItem('rmj-mode') === 'normal' ? 'normal' : 'ability';
+function drawPrefs() {
+  for (const b of document.querySelectorAll('[data-act="mode"]')) b.classList.toggle('on', b.dataset.m === mode);
+  $('pickCard').hidden = state.mode && state.lobby ? !state.lobby.abilities : mode !== 'ability';
+  renderPicker($('picker'), prefs.ability);
+  $('voices').innerHTML = VOICES.map((x) => `<button class="${x.id === prefs.voice ? 'on' : ''}" data-act="voice" data-id="${x.id}">${x.name}</button>`).join('');
+}
+function sendPrefs() {
+  drawPrefs();
+  const a = { type: 'pref', ability: prefs.ability, voice: prefs.voice };
+  if (state.mode === 'client') { try { state.conn.send({ t: 'act', a }); } catch (e) { /* */ } } else if (state.room) state.room.action(0, a);
+}
 
 // ---------- 大廳 ----------
 $('name').value = localStorage.getItem('rmj-name') || '';
@@ -44,7 +64,7 @@ function randomCode() {
 
 $('btnSolo').onclick = () => {
   state.mode = 'solo';
-  state.room = new Room({ hostName: myName(), rounds: Number($('rounds').value) });
+  state.room = new Room({ hostName: myName(), rounds: Number($('rounds').value), abilities: mode === 'ability', prefs });
   state.room.setLocalDeliver(onMessage);
   state.seat = 0;
   state.room.start();
@@ -61,7 +81,7 @@ $('btnHost').onclick = () => {
       state.mode = 'host';
       state.peer = peer;
       state.code = code;
-      state.room = new Room({ hostName: name, rounds: Number($('rounds').value) });
+      state.room = new Room({ hostName: name, rounds: Number($('rounds').value), abilities: mode === 'ability', prefs });
       state.room.setLocalDeliver(onMessage);
       state.seat = 0;
       lobbyMsg('');
@@ -88,7 +108,7 @@ function acceptConn(conn) {
     lastSeen = Date.now();
     if (!msg || typeof msg !== 'object') return;
     if (msg.t === 'join') {
-      const r = state.room.join(msg.name, key, send);
+      const r = state.room.join(msg.name, key, send, msg.prefs);
       if (!r.ok) { send({ t: 'err', msg: r.reason }); setTimeout(() => conn.close(), 500); return; }
       seat = r.seat;
       send({ t: 'welcome', seat, code: state.code });
@@ -130,7 +150,7 @@ $('btnJoin').onclick = () => {
       state.mode = 'client';
       state.code = code;
       state.lastMsgAt = Date.now();
-      conn.send({ t: 'join', name });
+      conn.send({ t: 'join', name, prefs });
       state.hb = setInterval(() => {
         try { conn.send({ t: 'ping' }); } catch (e) { /* */ }
         if (Date.now() - state.lastMsgAt > 20000) hostLost();
@@ -155,6 +175,7 @@ function hostLost() {
 
 function showWait(code) {
   show('wait');
+  $('waitPrefs').append($('pickCard'), $('voiceCard'));
   $('roomCode').textContent = code;
   const url = location.origin + location.pathname + '?room=' + code;
   $('inviteUrl').textContent = url;
@@ -176,15 +197,18 @@ function onMessage(m) {
   if (m.t === 'err') { lobbyMsg(m.msg); return; }
   if (m.t === 'welcome') { state.seat = m.seat; if (!state.view) showWait(m.code); return; }
   if (m.t === 'lobby') {
+    state.lobby = m;
     if ($('wait').hidden) showWait(state.code);
+    drawPrefs();
+    $('waitMode').textContent = `${m.abilities ? '異能模式' : '一般模式'}・${m.rounds === 2 ? '半莊戰' : '東風戰'}`;
     $('seatList').innerHTML = m.seats.map((s, i) => s
-      ? `<li class="${s.kind === 'bot' ? 'bot' : ''}">${escapeHTML(s.name)}${i === 0 ? '（房主）' : ''}${i === state.seat ? ' ← 你' : ''}</li>`
+      ? `<li class="${s.kind === 'bot' ? 'bot' : ''}">${escapeHTML(s.name)}${i === 0 ? '（房主）' : ''}${i === state.seat ? '（你）' : ''}${m.abilities ? `　${s.pick ? stampHTML(s.pick) + AB[s.pick].name : '隨機異能'}` : ''}</li>`
       : '<li class="empty">空位</li>').join('');
     return;
   }
   if (m.t === 'view') {
     const prevPhase = state.view && state.view.phase;
-    if (state.mode !== 'demo') playSounds(state.view, m.v);
+    if (state.mode !== 'demo') playSounds(state.view, m.v, m.room);
     state.view = m.v;
     state.roomInfo = m.room;
     state.extra = m.extra || null;
@@ -221,7 +245,9 @@ function render() {
     $('actions').innerHTML = '<button class="primary" data-act="unpeek">顯示結算</button>';
   } else renderResult($('modal'), v, state.roomInfo, isHost);
   $('log').innerHTML = v.log.map(escapeHTML).join('<br>');
-  renderTools($('tools'), state.extra, levelLabel());
+  renderAbility($('ability'), v, state.roomInfo, state.extra);
+  renderTools($('tools'), state.extra, !!v.ab);
+  showFx(v);
   renderAI($('ai'), state.extra, state.showAI);
   $('game').classList.toggle('with-ai', !!(state.showAI && state.extra));
   // 浮動提示
@@ -284,7 +310,14 @@ document.addEventListener('click', (e) => {
       break;
     }
     case 'aipanel': state.showAI = !state.showAI; render(); break;
-    case 'sound': cycleLevel(); render(); break;
+    case 'sound': renderSound($('soundbox'), vol); break;
+    case 'soundclose': $('soundbox').hidden = true; break;
+    case 'abinfo': if (v && v.ab) renderAbInfo($('abinfo'), v, state.roomInfo); break;
+    case 'abclose': $('abinfo').hidden = true; break;
+    case 'seal': sendAct({ type: 'seal', target: Number(b.dataset.t) }); break;
+    case 'mode': mode = b.dataset.m; localStorage.setItem('rmj-mode', mode); drawPrefs(); break;
+    case 'pick': prefs.ability = b.dataset.id || null; localStorage.setItem('rmj-ability', b.dataset.id); sendPrefs(); break;
+    case 'voice': prefs.voice = b.dataset.id; localStorage.setItem('rmj-voice', prefs.voice); sendPrefs(); onUnlock(); say(prefs.voice, 'riichi'); break;
     case 'unpeek': state.ui.peek = false; render(); break;
     case 'lobby': location.href = location.pathname; break;
   }
@@ -304,18 +337,49 @@ if (params.has('demo')) {
 
 // ---------- 音效 ----------
 // 瀏覽器規定要使用者先互動過才能出聲
-for (const ev of ['pointerdown', 'keydown', 'touchstart']) addEventListener(ev, unlock, { passive: true });
+for (const ev of ['pointerdown', 'keydown', 'touchstart']) addEventListener(ev, () => { unlock(); onUnlock(); }, { passive: true });
+document.addEventListener('input', (e) => { if (e.target.dataset && e.target.dataset.vol) setVol(e.target.dataset.vol, e.target.value); });
+document.addEventListener('change', (e) => { const k = e.target.dataset && e.target.dataset.vol; if (k === 'sfx') play('discard'); if (k === 'voice') say(prefs.voice, 'pon'); });
+setBgm('lobby');
+$('petals').innerHTML = Array.from({ length: 9 }, (_, i) => `<i style="--x:${(i * 37) % 100 - 6}%;--d:${13 + (i * 5) % 9}s;--s:-${i * 2.3}s"></i>`).join('');
+drawPrefs();
+window.__audio = audioState;
 
 const ACT_SOUND = { 碰: 'call', 吃: 'call', 槓: 'kan', 加槓: 'kan', 立直: 'riichi', 榮和: 'win', 自摸: 'win', 流局: 'ryuukyoku' };
-function playSounds(prev, v) {
-  if (!prev || !v) return;
+const ACT_VOICE = { 碰: 'pon', 吃: 'chi', 槓: 'kan', 加槓: 'kan', 立直: 'riichi', 榮和: 'ron', 自摸: 'tsumo', 流局: 'draw' };
+// 異能訊息：公開事件在牌桌上方顯示，自己的觸發顯示在狀態列上方
+function showFx(v) {
+  if (!v.ab) return;
+  const news = v.ab.fx.filter((f) => f.seq > (state.lastFx || 0));
+  if (!news.length) return;
+  const f = news[news.length - 1];
+  state.lastFx = f.seq;
+  const el = $('fx');
+  el.innerHTML = `${stampHTML(f.id)}<span>${escapeHTML(f.text)}</span>`;
+  el.className = 'fx show';
+  clearTimeout(state.fxT);
+  state.fxT = setTimeout(() => { el.className = 'fx'; }, 2200);
+  if (state.mode === 'demo') return;
+  // 同一種異能每局最多說一次台詞
+  const key = v.roundLabel + f.id + f.seat;
+  if (state.fxSaid !== key) { state.fxSaid = key; say(state.roomInfo.voices[f.seat], f.id, true); }
+}
+function playSounds(prev, v, room) {
+  if (!v) return;
+  setBgm(v.lastHand ? 'final' : 'table');
+  if (!prev || prev.phase === 'over') { state.lastFx = 0; state.lastSeq = 0; preload(room.voices); if (v.log.length < 4) say(room.voices[v.you], 'start'); }
+  if (!prev) return;
   const total = (x) => x.seats.reduce((a, s) => a + s.discards.length, 0);
   let special = null;
   if (v.lastAct && (!prev.lastAct || v.lastAct.seq > prev.lastAct.seq)) special = ACT_SOUND[v.lastAct.text] || null;
   const d = total(v) - total(prev);
   if (d > 0 && d <= 2 && (!special || special === 'riichi')) play('discard');
-  if (special) play(special);
+  if (special) {
+    play(special);
+    const key = ACT_VOICE[v.lastAct.text];
+    if (key) say(room.voices[v.lastAct.seat ?? v.you], key);
+  }
   if (v.turn === v.you && v.drew != null && v.drew !== prev.drew && v.phase === 'play') play('draw');
   if (v.claim && !prev.claim && !state.ui.auto) play('ping');
-  if (v.phase === 'over' && prev.phase !== 'over') play('end');
+  if (v.phase === 'over' && prev.phase !== 'over') { play('end'); say(room.voices[v.you], 'end'); }
 }

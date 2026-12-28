@@ -1,4 +1,5 @@
 // 畫面渲染
+import { AB, ABILITIES } from './abilities.js';
 import { kindOf, isRed, kindName, WIND_NAMES } from './tiles.js';
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -87,6 +88,8 @@ function meldHTML(m, owner) {
   return `<div class="meld">${parts.join('')}</div>`;
 }
 
+export const stampHTML = (id, cls = '') => (AB[id] ? `<span class="stamp ${cls}" style="--c:${AB[id].color}" title="${AB[id].name}">${AB[id].seal}</span>` : '');
+
 export function renderBoard(el, v, room) {
   const live = v.phase === 'play' || v.phase === 'claim';
   let html = '';
@@ -112,8 +115,10 @@ export function renderBoard(el, v, room) {
     } else handPart = '<div></div>';
     const kind = room.kinds[s];
     const tag = kind === 'bot' ? '<span class="ai">電腦</span>' : room.autos && room.autos[s] ? '<span class="ai">託管</span>' : '';
+    const ab = v.ab && v.ab.seats[s];
+    const stamp = ab && ab.id ? `<button class="stampbtn" data-act="abinfo" aria-label="${AB[ab.id].name}">${stampHTML(ab.id, ab.sealed || ab.off ? 'off' : '')}</button>` : '';
     html += `<div class="${cls.join(' ')}" style="transform:rotate(${-90 * r}deg)">
-      <div class="label"><span class="w ${st.wind === 0 ? 'dealer' : ''}">${WIND_NAMES[st.wind]}</span><span class="nm">${esc(room.names[s])}</span>${tag}<span class="pts">${v.points[s]}</span></div>
+      <div class="label">${stamp}<span class="w ${st.wind === 0 ? 'dealer' : ''}">${WIND_NAMES[st.wind]}</span><span class="nm">${esc(room.names[s])}</span>${tag}<span class="pts">${v.points[s]}</span></div>
       <div class="stick"></div>
       <div class="river">${river}</div>
       <div class="zone">${handPart}<div class="melds">${melds}</div></div>
@@ -177,7 +182,7 @@ export function renderMe(actionsEl, handEl, v, ui) {
 }
 
 // 工具列
-export function renderTools(el, extra, soundLabel) {
+export function renderTools(el, extra, hasAb) {
   if (!extra) { el.innerHTML = ''; return; }
   let h = `<button data-act="auto" class="${extra.auto ? 'on' : ''}">${extra.auto ? '取消託管' : '託管'}</button>`;
   if (extra.spectate && extra.isHost) {
@@ -186,7 +191,8 @@ export function renderTools(el, extra, soundLabel) {
     h += `<button data-act="speed">速度：${sp}</button>`;
   }
   h += `<button data-act="aipanel">AI 思考</button>`;
-  if (soundLabel) h += `<button data-act="sound">${soundLabel}</button>`;
+  if (hasAb) h += '<button data-act="abinfo">異能</button>';
+  h += '<button data-act="sound">聲音</button>';
   el.innerHTML = h;
 }
 
@@ -245,5 +251,59 @@ export function renderResult(el, v, room, isHost) {
     body += `<div class="btns">${isHost ? `<button class="primary" data-act="next">${r.matchEnd ? '看最終結果' : '下一局'}</button>` : '<span class="hint">等待房主進入下一局…</span>'}<button data-act="peek">看牌桌</button></div>`;
   }
   el.innerHTML = `<div class="box">${body}</div>`;
+  el.hidden = false;
+}
+
+// ---------- 異能 ----------
+// 自己的異能狀態列
+export function renderAbility(el, v, room, extra) {
+  const ab = v.ab;
+  const me = ab && ab.seats[v.you];
+  if (!me || !me.id || v.phase === 'over') { el.hidden = true; el.innerHTML = ''; return; }
+  const a = AB[me.id];
+  let h = `<button class="abname" data-act="abinfo">${stampHTML(me.id, me.sealed || me.off ? 'off' : '')}<b>${a.name}</b></button>`;
+  if (a.energy) h += `<span class="qi" title="氣：這局還能發動的次數">${'<i class="on"></i>'.repeat(me.energy)}${'<i></i>'.repeat(Math.max(0, a.energy - me.energy))}</span>`;
+  const note = [];
+  if (me.sealed) note.push('<em>這局被封印</em>');
+  else if (me.off) note.push('<em>力量暫失</em>');
+  else {
+    if (ab.known.length) note.push(`接下來摸到 ${ab.known.map((id) => tileHTML(id)).join('')}`);
+    else if (me.id === 'seer') note.push('輪到自己時可預見');
+    if (me.id === 'ghost') note.push(ab.hidRiichi ? '隱身立直中' : ab.ghostOn ? '隱身中' : '尚未隱身');
+    if (me.id === 'streak') note.push(`連勝 ${me.streak}・和牌至少 ${ab.minHan} 翻`);
+    if (me.id === 'harvest') note.push(ab.planted.length ? `已種下 ${ab.planted.slice(-6).map((k) => tileHTML(k * 4 + 1)).join('')}` : '第一張捨牌會被種下');
+    if (me.id === 'north') note.push(v.seats[v.you].wind === 3 ? '現在是北家，生效中' : '等待輪到北家');
+    if (me.id === 'seal') note.push(`剩 ${me.sealLeft} 次`);
+    if (extra && extra.hint && !extra.auto) note.push('建議打 ' + extra.hint.map((x, i) => `<span class="${i ? 'alt' : ''}">${tileHTML(x.k * 4 + 1)}${x.sh <= 0 ? '聽牌' : ''}</span>`).join(''));
+  }
+  h += `<span class="abnote">${note.join('　')}</span>`;
+  if (!(extra && extra.auto)) for (const t of ab.targets) h += `<button class="sealbtn" data-act="seal" data-t="${t}">封${stampHTML(ab.seats[t].id)}${esc(room.names[t])}</button>`;
+  el.innerHTML = h;
+  el.hidden = false;
+}
+
+export function renderAbInfo(el, v, room) {
+  const rows = [0, 1, 2, 3].map((r) => {
+    const s = (v.you + r) % 4, x = v.ab.seats[s];
+    if (!x.id) return '';
+    const a = AB[x.id];
+    const state = x.sealed ? '（這局被封印）' : x.off ? '（力量暫失）' : a.energy ? `　氣 ${x.energy}/${a.energy}` : '';
+    return `<div class="abrow">${stampHTML(x.id, 'big')}<div><h3>${a.name}<small>${esc(room.names[s])}${r === 0 ? '（你）' : ''}${state}</small></h3><p>${a.desc}</p><p class="weak">弱點：${a.weak}</p></div></div>`;
+  }).join('');
+  el.innerHTML = `<div class="box"><h2>本場異能</h2>${rows}<p class="hint">「氣」每局補滿，發動一次用掉一點。35000 點以上的人發動率下降，12000 點以下的人上升。</p><div class="btns"><button class="primary" data-act="abclose">關閉</button></div></div>`;
+  el.hidden = false;
+}
+
+// 選異能：小圖章排成格子，下方顯示說明
+export function renderPicker(el, sel) {
+  const a = AB[sel];
+  const cell = (id, inner, name) => `<button class="abpick ${id === (sel || '') ? 'on' : ''}" data-act="pick" data-id="${id}">${inner}<span>${name}</span></button>`;
+  el.innerHTML = `<div class="picks">${cell('', '<span class="stamp" style="--c:#9a94a3">？</span>', '隨機')}${ABILITIES.map((x) => cell(x.id, stampHTML(x.id), x.name)).join('')}</div>`
+    + `<div class="pickinfo">${a ? `<b>${a.name}</b><i>${a.style}</i><p>${a.desc}</p><p class="weak">弱點：${a.weak}</p>` : '<b>隨機</b><p>開局時抽一種，不會和其他人選的重複。</p>'}</div>`;
+}
+
+export function renderSound(el, vol) {
+  const row = (k, n) => `<label>${n}<input type="range" min="0" max="100" step="5" value="${vol[k]}" data-vol="${k}"></label>`;
+  el.innerHTML = `<div class="box small"><h2>聲音</h2>${row('music', '音樂')}${row('voice', '配音')}${row('sfx', '音效')}<div class="btns"><button class="primary" data-act="soundclose">關閉</button></div></div>`;
   el.hidden = false;
 }

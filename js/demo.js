@@ -34,9 +34,14 @@ function baseView() {
     points: [123400, -25300, 8000, -6100],
     seats, hand: [T(HAKU)], drew: T(HAKU, 2), lastDiscard: { id: seats[3].discards[23].id, from: 3 },
     lastAct: null, log: ['極限畫面展示'], play: null, claim: null, result: null,
+    ab: {
+      seats: [{ id: 'seal', energy: 1, sealLeft: 3 }, { id: 'streak', energy: 2, streak: 3 }, { id: 'dora', energy: 4, off: true }, { id: 'ghost', energy: 1, sealed: true }],
+      fx: [{ seq: 1, id: 'seal', seat: 0, text: '超長名字測試玩家ＡＢ 封印了 十二個字的名字到底多長呢 的「一巡先見」' }],
+      known: [], planted: [], ghostOn: false, hidRiichi: false, targets: [1, 2, 3], minHan: 1,
+    },
   };
 }
-const room = { names: LONG, kinds: ['local', 'remote', 'bot', 'remote'], autos: [false, false, false, true], rounds: 2 };
+const room = { voices: ['metan', 'sora', 'zunda', 'metan2'], names: LONG, kinds: ['local', 'remote', 'bot', 'remote'], autos: [false, false, false, true], rounds: 2 };
 const extra = (o = {}) => ({ auto: false, spectate: true, isHost: true, cfg: { open: false, speed: 'mid', think: true }, aiLog: [], ...o });
 
 const longYaku = [
