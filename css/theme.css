@@ -125,3 +125,48 @@ h1 small { color: var(--ink2); opacity: 1; }
   .fx { top: 52px; font-size: 14px; }
 }
 @media (max-width: 500px) { .quad .label .ai { display: none; } }
+
+/* ---------- 電動麻將桌 ---------- */
+/* 機身外框畫在桌布外側，--fr 是框寬 */
+.board { --fr: 15px; --B: min(calc(100vw - 2 * var(--fr)), calc(100dvh - var(--meH, 150px) - 2 * var(--fr)), 860px); margin: var(--fr); overflow: visible; border-radius: 10px;
+  box-shadow: inset 0 0 0 2px #6f8f72, inset 0 3px 14px rgba(50, 80, 55, .4), 0 0 0 2px #57505f, 0 0 0 11px #fbf3e6, 0 0 0 12px #e4d0ba, 0 0 0 15px #c69f80, 0 10px 22px 12px rgba(110, 80, 80, .28); }
+#boardIn, #deal { position: absolute; inset: 0; }
+#deal { pointer-events: none; display: none; } #deal.run { display: block; }
+.rail { position: absolute; top: calc(100% + 2px); left: 0; width: 100%; height: 9px; }
+.rail .drawer { position: absolute; left: 36%; width: 28%; top: 2px; height: 5px; border-radius: 3px; background: #e2d3c2; box-shadow: inset 0 1px 2px rgba(90, 70, 70, .4); }
+.rail .lamp { position: absolute; left: 67%; top: 2.5px; width: 14px; height: 4px; border-radius: 3px; background: #cdbfb4; }
+.quad.turn .rail .lamp { background: #ffb45e; box-shadow: 0 0 6px 1px #ffb45e; }
+.quad.riichi .rail .lamp { background: #ee6f7f; box-shadow: 0 0 6px 1px #ee6f7f; }
+.slot { position: absolute; top: 85.1%; left: 14.8%; width: 63%; height: .7%; border-radius: 9px; background: rgba(60, 88, 64, .38); box-shadow: 0 1px 0 rgba(255, 255, 255, .3); }
+/* 中央操作盤 */
+.console { position: absolute; inset: 34.6%; border-radius: 16%; background: linear-gradient(#5d5468, #463e51); box-shadow: 0 0 0 calc(var(--B) * .005) #f8eddf, 0 0 0 calc(var(--B) * .007) #cbb09a, 0 4px 14px rgba(50, 60, 50, .5), inset 0 1px 0 rgba(255, 255, 255, .25); }
+.console i { position: absolute; width: 5%; height: 5%; border-radius: 50%; background: #81778c; box-shadow: inset 0 1px 2px rgba(0, 0, 0, .5); }
+.console i:nth-child(1) { left: 7%; top: 7%; } .console i:nth-child(2) { right: 7%; top: 7%; } .console i:nth-child(3) { left: 7%; bottom: 7%; } .console i:nth-child(4) { right: 7%; bottom: 7%; }
+.led { height: 1.05em; width: auto; vertical-align: -.14em; fill: currentColor; stroke: currentColor; stroke-width: .7; filter: drop-shadow(0 0 1.5px currentColor); } .led .off { opacity: .1; }
+.quad .label { background: #352e3f; color: #f6ece2; border-radius: 8px; box-shadow: inset 0 1px 3px rgba(0, 0, 0, .55), 0 1px 0 rgba(255, 255, 255, .14); }
+.quad .label .w { background: #5b5268; color: #d9cfdf; }
+.quad .label .w.dealer { background: #e06c80; color: #fff; box-shadow: 0 0 7px #e8798b; }
+.quad .label .pts { color: #ffc27a; } .quad .label .ai { color: #b9aec6; }
+.quad.turn .label { background: #4b3a3c; box-shadow: 0 0 0 1.5px #ffb45e, 0 0 9px rgba(255, 180, 94, .7); }
+.quad .stick { top: 65.9%; }
+.center { background: #2f2938; color: #f6ece2; border-radius: 12%; box-shadow: inset 0 2px 6px rgba(0, 0, 0, .6), 0 1px 0 rgba(255, 255, 255, .14); }
+.center .sub { color: #cfc4d6; } .center .sub .led { color: #9fe0c4; } .center .sub span { display: inline-block; width: .8em; }
+.center .timer { color: #ffb45e; min-height: 1.3em; }
+/* 開局：牌山升起＋骰子 */
+.wallside { position: absolute; inset: 0; clip-path: inset(0 0 14.6% 0); }
+.wall { position: absolute; left: 14.8%; top: 78.4%; width: 63%; height: 7%; border-radius: 3px; will-change: transform;
+  background: linear-gradient(transparent 0 46%, #fff6ea 46% 54%, transparent 54% 92%, #fff6ea 92%), repeating-linear-gradient(90deg, #efb3be 0 calc(100% / 17 - 1.5px), #d48f9d calc(100% / 17 - 1.5px) calc(100% / 17));
+  transform: translateY(105%); animation: rise 2.2s cubic-bezier(.3, .9, .4, 1) calc(var(--i) * .07s) both; }
+@keyframes rise { 0%, 22% { transform: translateY(105%); opacity: 1; } 48%, 76% { transform: none; opacity: 1; } 100% { transform: translateY(105%); opacity: 1; } }
+.dome { position: absolute; inset: 40%; border-radius: 50%; background: radial-gradient(circle at 34% 28%, #fff, rgba(255, 255, 255, .25) 26%, transparent 45%), radial-gradient(circle, #8a7f96, #4d4459); box-shadow: 0 0 0 calc(var(--B) * .006) #f8eddf, 0 3px 12px rgba(0, 0, 0, .45); display: flex; align-items: center; justify-content: center; animation: dome 2.2s both; }
+.dice { display: flex; gap: calc(var(--B) * .012); }
+.die { display: grid; grid-template: repeat(3, 1fr) / repeat(3, 1fr); width: calc(var(--B) * .058); height: calc(var(--B) * .058); padding: 11%; border-radius: 22%; background: #fffaf2; box-shadow: 0 2px 4px rgba(0, 0, 0, .4); animation: roll 1.15s cubic-bezier(.2, .7, .3, 1) both; }
+.die.d2 { animation-name: roll2; } .die i { margin: 14%; border-radius: 50%; } .die .p { background: #51475a; } .die .one { background: #d9566b; margin: -8%; }
+@keyframes dome { 0% { opacity: 0; transform: scale(.8); } 8%, 82% { opacity: 1; transform: none; } 100% { opacity: 0; transform: scale(.9); } }
+@keyframes roll { 0% { transform: translate(-60%, 50%) rotate(-620deg); } 45% { transform: translate(25%, -45%) rotate(-250deg); } 100% { transform: rotate(-12deg); } }
+@keyframes roll2 { 0% { transform: translate(60%, -50%) rotate(700deg); } 45% { transform: translate(-25%, 45%) rotate(260deg); } 100% { transform: rotate(17deg); } }
+@media (prefers-reduced-motion: reduce) { #deal.run { display: none; } }
+@media (max-aspect-ratio: 5/4) { .board { --fr: 10px; --B: min(calc(100vw - 2 * var(--fr)), calc(100dvh - var(--meH, 150px) - 38px - 2 * var(--fr)), 860px);
+  box-shadow: inset 0 0 0 1px #6f8f72, inset 0 3px 14px rgba(50, 80, 55, .4), 0 0 0 1px #57505f, 0 0 0 8px #fbf3e6, 0 0 0 10px #c69f80, 0 8px 18px 6px rgba(110, 80, 80, .26); }
+  .rail { height: 6px; top: calc(100% + 1px); } .rail .drawer { top: 1px; height: 4px; } .rail .lamp { top: 1.5px; height: 3px; } }
+@media (min-width: 901px) { #game.with-ai .board { --B: min(calc(100vw - 386px - 2 * var(--fr)), calc(100dvh - var(--meH, 150px) - 2 * var(--fr)), 860px); } }

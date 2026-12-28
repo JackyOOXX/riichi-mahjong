@@ -50,6 +50,14 @@ const SOUNDS = {
     burst(ac, out, t, 4200 * j, 3, 0.025, 0.7);
     tone(ac, out, t, 170 * j, 0.09, 0.7, 'sine', 0.002);
   },
+  // 電動桌：機器洗牌的滾動聲、骰子、牌山升起到位
+  shuffle(ac, out, t) {
+    for (let i = 0; i < 26; i++) burst(ac, out, t + i * 0.036 + Math.random() * 0.02, 1500 + Math.random() * 2600, 2.2, 0.05, 0.16 + Math.random() * 0.2);
+    tone(ac, out, t, 72, 1.1, 0.16, 'triangle', 0.15);
+    [0.15, 0.28, 0.39, 0.52, 0.7].forEach((d) => burst(ac, out, t + d, 5200, 4, 0.03, 0.55));
+    burst(ac, out, t + 1.05, 900, 1.2, 0.1, 1.1);
+    tone(ac, out, t + 1.05, 140, 0.12, 0.45, 'sine', 0.002);
+  },
   // 摸牌：輕的「嗒」
   draw(ac, out, t) {
     burst(ac, out, t, 3600, 2, 0.035, 0.75);

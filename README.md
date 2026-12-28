@@ -16,6 +16,7 @@
 - 配音：VOICEVOX:四国めたん、VOICEVOX:九州そら、VOICEVOX:ずんだもん（`tools/make_voice.py`，需先開本機引擎）。語音檔再利用時須遵守各角色規約並標示出處。
 - 背景音樂：ACE-Step 本機產生的原創曲（`tools/make_bgm.py`）。
 - 字型：Zen Maru Gothic、LXGW WenKai TC（皆 OFL），只含用到的字；改了文字要重跑 `tools/make_fonts.py`。
+- 牌桌：電動麻將桌造型，全部以 CSS＋SVG 畫成；每局開始播一次擲骰與升牌山（`playDeal`，骰子僅為裝飾）。
 - 主視覺與紋樣：`tools/make_art.py` 產生的 SVG。
 
 ## 規則

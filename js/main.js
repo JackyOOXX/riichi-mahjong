@@ -1,6 +1,6 @@
 // 入口：大廳、PeerJS 連線、事件處理
 import { Room } from './room.js';
-import { renderBoard, renderMe, renderResult, renderTools, renderAI, renderAbility, renderAbInfo, renderPicker, renderSound, stampHTML } from './ui.js';
+import { playDeal, renderBoard, renderMe, renderResult, renderTools, renderAI, renderAbility, renderAbInfo, renderPicker, renderSound, stampHTML } from './ui.js';
 import { unlock, play } from './sound.js';
 import { VOICES, vol, setVol, setBgm, onUnlock, preload, say, audioState } from './audio.js';
 import { AB } from './abilities.js';
@@ -238,7 +238,8 @@ function render() {
   const v = state.view;
   if (!v) return;
   const isHost = state.mode !== 'client';
-  renderBoard($('board'), v, state.roomInfo);
+  renderBoard($('boardIn'), v, state.roomInfo);
+  dealAnim(v);
   renderMe($('actions'), $('hand'), v, state.ui);
   if ((v.phase === 'end' || v.phase === 'over') && state.ui.peek) {
     $('modal').hidden = true;
@@ -262,6 +263,20 @@ function render() {
   }
   fitBoard();
   tick();
+}
+
+// 每局開始播一次洗牌、擲骰、升牌山；只是疊在桌上的畫面，不會擋操作
+function dealAnim(v) {
+  const key = v.roundLabel + ':' + v.dora[0];
+  if (state.dealKey === key) return;
+  state.dealKey = key;
+  if (v.phase === 'end' || v.phase === 'over' || v.seats.some((s) => s.discards.length > 1)) return;
+  clearTimeout(state.dealT);
+  $('deal').className = '';
+  void $('deal').offsetWidth;
+  playDeal($('deal'), v);
+  if (state.mode !== 'demo') play('shuffle');
+  state.dealT = setTimeout(() => { $('deal').className = ''; $('deal').innerHTML = ''; }, 2300);
 }
 
 function tick() {

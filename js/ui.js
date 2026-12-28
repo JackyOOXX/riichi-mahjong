@@ -90,9 +90,29 @@ function meldHTML(m, owner) {
 
 export const stampHTML = (id, cls = '') => (AB[id] ? `<span class="stamp ${cls}" style="--c:${AB[id].color}" title="${AB[id].name}">${AB[id].seal}</span>` : '');
 
+// 液晶七段數字（SVG）：暗段也畫出來，像真的顯示器
+const SEG = { 0: 'abcdef', 1: 'bc', 2: 'abged', 3: 'abgcd', 4: 'fgbc', 5: 'afgcd', 6: 'afgedc', 7: 'abc', 8: 'abcdefg', 9: 'abcdfg', '-': 'g', ' ': '' };
+const SEGP = { a: 'M2 1H8L7 2.6H3Z', b: 'M9 1.8V8.2L7.4 7.4V3.4Z', c: 'M9 9.8V16.2L7.4 14.6V10.6Z', d: 'M2 17H8L7 15.4H3Z', e: 'M1 9.8V16.2L2.6 14.6V10.6Z', f: 'M1 1.8V8.2L2.6 7.4V3.4Z', g: 'M2.2 9L3.2 8.2H6.8L7.8 9L6.8 9.8H3.2Z' };
+export function ledHTML(n, width = 0) {
+  const s = String(n).padStart(width, ' ');
+  let on = '', off = '';
+  [...s].forEach((ch, i) => { for (const k in SEGP) { const d = SEGP[k].replace(/([MLH])([\d.]+)/g, (_, c, x) => c + (+x + i * 11)); if ((SEG[ch] || '').includes(k)) on += d; else off += d; } });
+  return `<svg class="led" viewBox="0 0 ${s.length * 11 - 1} 18" role="img" aria-label="${n}"><path class="off" d="${off}"/><path d="${on}"/></svg>`;
+}
+
+// 開局動畫：中央骰子罩擲骰、四面牌山從桌內升起再收成配好的牌
+const PIPS = { 1: [4], 2: [0, 8], 3: [0, 4, 8], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8] };
+const die = (n, c) => `<span class="die ${c}">${[0, 1, 2, 3, 4, 5, 6, 7, 8].map((i) => `<i class="${PIPS[n].includes(i) ? (n === 1 ? 'one' : 'p') : ''}"></i>`).join('')}</span>`;
+export function playDeal(el, v) {
+  const d = v.dora[0]; // 骰子只是裝飾，用公開的寶牌指示算出，讓每個人看到一樣的點數
+  el.innerHTML = [0, 1, 2, 3].map((r) => `<div class="wallside" style="transform:rotate(${-90 * r}deg)"><div class="wall" style="--i:${r}"></div></div>`).join('')
+    + `<div class="dome"><div class="dice">${die(1 + d % 6, 'd1')}${die(1 + Math.floor(d / 6) % 6, 'd2')}</div></div>`;
+  el.className = 'run';
+}
+
 export function renderBoard(el, v, room) {
   const live = v.phase === 'play' || v.phase === 'claim';
-  let html = '';
+  let html = '<div class="console"><i></i><i></i><i></i><i></i></div>';
   for (let r = 0; r < 4; r++) {
     const s = (v.you + r) % 4;
     const st = v.seats[s];
@@ -118,7 +138,8 @@ export function renderBoard(el, v, room) {
     const ab = v.ab && v.ab.seats[s];
     const stamp = ab && ab.id ? `<button class="stampbtn" data-act="abinfo" aria-label="${AB[ab.id].name}">${stampHTML(ab.id, ab.sealed || ab.off ? 'off' : '')}</button>` : '';
     html += `<div class="${cls.join(' ')}" style="transform:rotate(${-90 * r}deg)">
-      <div class="label">${stamp}<span class="w ${st.wind === 0 ? 'dealer' : ''}">${WIND_NAMES[st.wind]}</span><span class="nm">${esc(room.names[s])}</span>${tag}<span class="pts">${v.points[s]}</span></div>
+      <div class="label">${stamp}<span class="w ${st.wind === 0 ? 'dealer' : ''}">${WIND_NAMES[st.wind]}</span><span class="nm">${esc(room.names[s])}</span>${tag}<span class="pts">${ledHTML(v.points[s], 5)}</span></div>
+      <div class="rail"><i class="drawer"></i><i class="lamp"></i></div><div class="slot"></div>
       <div class="stick"></div>
       <div class="river">${river}</div>
       <div class="zone">${handPart}<div class="melds">${melds}</div></div>
@@ -127,7 +148,7 @@ export function renderBoard(el, v, room) {
   const doras = v.dora.map((id) => tileHTML(id)).join('') + tileHTML(-1).repeat(5 - v.dora.length);
   html += `<div class="center">
     <div class="round">${v.roundLabel}</div>
-    <div class="sub">餘 ${v.live} 張　供託 ${v.sticks}</div>
+    <div class="sub">餘 ${ledHTML(v.live, 2)}<span></span>供託 ${ledHTML(v.sticks)}</div>
     <div class="dora">${doras}</div>
     <div class="timer" id="timer"></div>
   </div>`;
