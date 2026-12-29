@@ -166,7 +166,7 @@ export function beforeDraw(g, s, rinshan) {
     else if (id === 'north' && g.seatWind(s) === 3) { p = T.north; want = 'wind'; text = '鬼門風起'; }
     else if (id === 'harvest' && isLastHand(g)) { p = T.harvest; text = '豐收'; }
     else if (id === 'ghost' && ab.ghostOn[s]) { p = T.ghost; text = '無聲靠近'; }
-    else if (id === 'seal' && ab.sealing[s] != null) { p = T.seal; text = '借來的氣'; }
+    else if (id === 'seal' && ab.sealing[s] != null) { p = T.seal; text = '趁封印借到對手的氣'; }
   }
   if (p && g.rng() < rate(g, s, p)) {
     const c = countsOf(g.hands[s]);

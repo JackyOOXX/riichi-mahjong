@@ -191,7 +191,7 @@ export function renderMe(actionsEl, handEl, v, ui) {
   let acts = '';
   let allowed = new Set();
   if (ui.auto && (v.phase === 'play' || v.phase === 'claim')) {
-    acts = '<span class="info">🤖 託管中，AI 幫你打（右上可取消）</span>';
+    acts = '<span class="info">🤖 託管中，AI 代打</span>';
   } else if (v.play && v.phase === 'play') {
     const p = v.play;
     allowed = new Set(p.discard);

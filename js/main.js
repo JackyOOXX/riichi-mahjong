@@ -404,7 +404,8 @@ function showFx(v) {
     if (f.big || (f.cast && mine)) {
       (state.cuts ||= []).push(f);
       if (state.cuts.length > 3) state.cuts.shift();
-      if (!state.cutT) nextCut();
+      // 有人剛喊立直／碰等，先讓那個大字播完再出橫幅
+      if (!state.cutT) state.cutT = setTimeout(nextCut, v.lastAct && v.lastAct.seq > state.lastSeq ? 1100 : 0);
       if (f.draw && v.drew != null) state.boon = { id: v.drew, color: AB[f.id].color };
     } else if (f.cast) seatTag(f, (f.seat - v.you + 4) % 4);
     else {

@@ -314,7 +314,7 @@ h1 small { color: var(--ink2); opacity: 1; }
 .hand { display: flex; justify-content: center; align-items: flex-end; gap: calc(var(--hw) * .4); }
 .tiles { display: flex; gap: 1px; align-items: flex-end; } .hand .tiles .t { --w: var(--hw); margin: 0; cursor: pointer; transition: transform .08s; }
 #game .hand .tiles .t { background: linear-gradient(#fffcf5, #f6efe0); box-shadow: 0 calc(var(--w) * -.09) 0 #7fb0a0, inset 0 0 0 1px rgba(130, 100, 80, .3), 0 4px 10px rgba(0, 0, 0, .45); }
-.hand .t.drew { margin-left: calc(var(--hw) * .22) !important; } .hand .t.sel { transform: translateY(-20%); } .hand .t.dis { filter: brightness(.93); cursor: default; } .hand .t.ok:hover { transform: translateY(-10%); } .hand.waiting .t { cursor: default; }
+.hand .t.drew { margin-left: calc(var(--hw) * .22) !important; } .hand .t.sel { transform: translateY(-20%); } .hand .t.dis { filter: brightness(.975); cursor: default; } .hand .t.ok:hover { transform: translateY(-10%); } .hand.waiting .t { cursor: default; }
 .mymelds { display: flex; gap: 6px; align-items: flex-end; } #game .mymelds .t { --w: var(--mw); box-shadow: inset 0 0 0 .5px rgba(120, 95, 70, .5), 0 calc(var(--w) * .1) 0 var(--ivory-d), 0 calc(var(--w) * .18) 0 #7fb0a0; margin-bottom: calc(var(--w) * .18); }
 .bar { display: flex; justify-content: space-between; align-items: flex-end; gap: 8px 14px; margin: 0 4px calc(var(--hw) * .26); min-height: 38px; }
 .ability { display: flex; align-items: center; gap: 5px 10px; flex-wrap: wrap; font-size: 14px; padding: 4px 12px 4px 4px; border-radius: 20px; background: rgba(38, 30, 34, .84); }
@@ -391,7 +391,7 @@ h1 small { color: var(--ink2); opacity: 1; }
 .port .hs { left: calc(var(--u) * -9.6); top: calc(var(--u) * (10.05 - var(--hh))); } .port .q1 .hs, .port .q3 .hs { top: calc(var(--u) * (9.75 - var(--hh))); }
 .port .bar:has([data-act=pass]) .ability { display: none; }
 .port .hs, .port .open { left: calc(var(--u) * -8.2); }
-.port .fx { top: calc(var(--cy) + var(--B) * .49); }
+.port .fx { top: calc(var(--cy) - var(--B) * .49); }
 #game #info .t, .modal .t { box-shadow: inset 0 0 0 .6px rgba(126, 104, 88, .32), 0 calc(var(--w) * .08) 0 #7fb0a0, 0 calc(var(--w) * .12) calc(var(--w) * .14) rgba(0, 0, 0, .28); }
 #game #info .t.back, .modal .t.back { box-shadow: inset 0 0 0 .6px rgba(40, 84, 74, .4), 0 calc(var(--w) * .08) 0 #f4ead8; }
 .land .actions .info { max-width: calc(50vw - var(--B) * .56 - 14px); border-radius: 14px; line-height: 1.4; } .land.with-ai .actions .info { max-width: 130px; }
@@ -400,7 +400,7 @@ h1 small { color: var(--ink2); opacity: 1; }
 /* 異能演出 */
 .cut { position: absolute; left: 0; top: var(--cy); width: var(--W); height: 0; z-index: 6; pointer-events: none; overflow: visible; }
 .cut .band { position: absolute; left: -4%; right: -4%; top: -52px; height: 104px; display: flex; align-items: center; justify-content: center; gap: 16px; overflow: hidden; color: #fff; transform: rotate(-3deg);
-  background: linear-gradient(90deg, transparent, var(--c) 18%, var(--c) 82%, transparent); box-shadow: 0 -3px 0 -1px rgba(255, 250, 235, .85), 0 3px 0 -1px rgba(255, 250, 235, .85); }
+  background: linear-gradient(90deg, transparent, rgba(45, 25, 45, .3) 18% 82%, transparent), linear-gradient(90deg, transparent, var(--c) 18%, var(--c) 82%, transparent); box-shadow: 0 -3px 0 -1px rgba(255, 250, 235, .85), 0 3px 0 -1px rgba(255, 250, 235, .85); }
 .cut.show .band { animation: band 1.7s both; } @keyframes band { 0% { transform: rotate(-3deg) scaleY(0); opacity: 0; } 11% { transform: rotate(-3deg) scaleY(1.08); opacity: 1; } 16%, 82% { transform: rotate(-3deg); opacity: 1; } 100% { transform: rotate(-3deg) scaleY(0); opacity: 0; } }
 .cut .ray { position: absolute; inset: 0; background: repeating-linear-gradient(100deg, transparent 0 26px, rgba(255, 255, 255, .16) 26px 32px, transparent 32px 70px); animation: ray 1.7s linear; } @keyframes ray { from { transform: translateX(-90px); } to { transform: translateX(90px); } }
 .cut .seal { position: relative; display: grid; place-items: center; width: 76px; height: 76px; flex: none; border-radius: 20px; background: #fffaf1; color: var(--c); font: 700 52px/1 Kai, serif; box-shadow: 0 0 0 4px rgba(255, 255, 255, .45), 0 0 26px rgba(255, 250, 230, .8); animation: sealin .5s cubic-bezier(.2, 1.7, .4, 1) .08s both; } @keyframes sealin { from { transform: scale(2.4) rotate(-20deg); opacity: 0; } to { transform: none; opacity: 1; } }
@@ -416,9 +416,12 @@ h1 small { color: var(--ink2); opacity: 1; }
 /* 直向名牌：剛好放在資訊框與木框之間 */
 .port .s1, .port .s2, .port .s3 { top: max(78px, calc(var(--cy) - var(--B) * .59 - 50px)); }
 @media (max-height: 760px) { .port .actions { min-height: 26px; } }
+.tagfx { background: linear-gradient(rgba(45, 25, 45, .24), rgba(45, 25, 45, .24)), var(--c); }
+.port #info { top: 6px; padding: 5px 8px; } .port #info .t { --w: 21px; } .port #info .cnt { margin-top: 4px; }
+.port .actions:empty { min-height: 0; } .port .actions:has(> .info:only-child:empty) { min-height: 0; }
 
 </style>
-<script type="importmap">{"imports": {"./js/abilities.js": "./js/abilities.js?v=4749df9758", "./js/audio.js": "./js/audio.js?v=4749df9758", "./js/bot.js": "./js/bot.js?v=4749df9758", "./js/demo.js": "./js/demo.js?v=4749df9758", "./js/engine.js": "./js/engine.js?v=4749df9758", "./js/main.js": "./js/main.js?v=4749df9758", "./js/room.js": "./js/room.js?v=4749df9758", "./js/rules.js": "./js/rules.js?v=4749df9758", "./js/sound.js": "./js/sound.js?v=4749df9758", "./js/tiles.js": "./js/tiles.js?v=4749df9758", "./js/ui.js": "./js/ui.js?v=4749df9758"}}</script>
+<script type="importmap">{"imports": {"./js/abilities.js": "./js/abilities.js?v=3addae6f40", "./js/audio.js": "./js/audio.js?v=3addae6f40", "./js/bot.js": "./js/bot.js?v=3addae6f40", "./js/demo.js": "./js/demo.js?v=3addae6f40", "./js/engine.js": "./js/engine.js?v=3addae6f40", "./js/main.js": "./js/main.js?v=3addae6f40", "./js/room.js": "./js/room.js?v=3addae6f40", "./js/rules.js": "./js/rules.js?v=3addae6f40", "./js/sound.js": "./js/sound.js?v=3addae6f40", "./js/tiles.js": "./js/tiles.js?v=3addae6f40", "./js/ui.js": "./js/ui.js?v=3addae6f40"}}</script>
 <!-- 產生區結束 -->
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
 </head>
@@ -512,6 +515,6 @@ h1 small { color: var(--ink2); opacity: 1; }
 
 </div>
 <div id="soundbox" class="modal" hidden></div>
-<script type="module" src="js/main.js?v=4749df9758"></script>
+<script type="module" src="js/main.js?v=3addae6f40"></script>
 </body>
 </html>
