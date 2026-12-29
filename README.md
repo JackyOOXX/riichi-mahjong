@@ -49,3 +49,9 @@ node test/ability.test.mjs
 ## 已知限制
 - 部分公司／學校網路會擋 WebRTC 點對點連線（沒有架 TURN 中繼伺服器），這時會連不上房間。
 - 連線訊號交換用 PeerJS 的免費公用伺服器。
+
+## 電腦玩家與託管（js/bot.js）
+- 每種打法估「期望得分」：和牌率 × 打點 − 放銃率 × 損失，再和自我對局學來的小模型（js/brain.js）以 2：8 混合，選最高的。只看公開資訊與自己的手牌。
+- `node tools/duel.mjs 400 ab`：和舊版（tools/bot_old.mjs）對打；`node tools/calib.mjs`：比對預估與實際。
+- 重新訓練：`node tools/selfplay.mjs 秒數 資料夾` → `python tools/train.py js/brain.js 秒數 資料夾`。改 `features()` 的欄位後一定要重新訓練。
+- 改 AI 後要跑 `node tools/balance.mjs`，確認沒有必勝的異能。

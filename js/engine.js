@@ -50,6 +50,7 @@ export class Game {
     this.riichiFuriten = [false, false, false, false];
     this.tempFuriten = [false, false, false, false];
     this.firstGo = [true, true, true, true];
+    this.discNo = 0;
     this.anyCall = false;
     this.kanCount = 0;
     this.pendingRiichi = null;
@@ -216,7 +217,7 @@ export class Game {
       this.hands[s].splice(this.hands[s].indexOf(a.id), 1);
       this.hands[s] = sortIds(this.hands[s]);
       if (this.riichi[s]) this.ippatsu[s] = false;
-      this.discards[s].push({ id: a.id, riichi: !!a.riichi, called: false });
+      this.discards[s].push({ id: a.id, riichi: !!a.riichi, called: false, n: ++this.discNo }); // n＝這一局的第幾張捨牌
       if (a.riichi) {
         this.pendingRiichi = { seat: s, double: this.firstGo[s] && !this.anyCall };
         if (this.ab && this.ab.ghostOn[s] && !this.ab.sealed[s]) this.ab.hidRiichi[s] = true; // 薄影：不宣告
