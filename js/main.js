@@ -394,22 +394,62 @@ window.__audio = audioState;
 
 const ACT_SOUND = { 碰: 'call', 吃: 'call', 槓: 'kan', 加槓: 'kan', 立直: 'riichi', 榮和: 'win', 自摸: 'win', 流局: 'ryuukyoku' };
 const ACT_VOICE = { 碰: 'pon', 吃: 'chi', 槓: 'kan', 加槓: 'kan', 立直: 'riichi', 榮和: 'ron', 自摸: 'tsumo', 流局: 'draw' };
-// 異能訊息：公開事件在牌桌上方顯示，自己的觸發顯示在狀態列上方
+// 異能演出：自己發動與重大事件用橫幅，別家發動在他的名牌旁跳出印章，其餘用小字條
 function showFx(v) {
   if (!v.ab) return;
   const news = v.ab.fx.filter((f) => f.seq > (state.lastFx || 0));
-  if (!news.length) return;
-  const f = news[news.length - 1];
-  state.lastFx = f.seq;
-  const el = $('fx');
-  el.innerHTML = `${stampHTML(f.id)}<span>${escapeHTML(f.text)}</span>`;
-  el.className = 'fx show';
-  clearTimeout(state.fxT);
-  state.fxT = setTimeout(() => { el.className = 'fx'; }, 2200);
-  if (state.mode === 'demo') return;
-  // 同一種異能每局最多說一次台詞
-  const key = v.roundLabel + f.id + f.seat;
-  if (state.fxSaid !== key) { state.fxSaid = key; say(state.roomInfo.voices[f.seat], f.id, true); }
+  for (const f of news) {
+    state.lastFx = f.seq;
+    const mine = f.seat === v.you;
+    if (f.big || (f.cast && mine)) {
+      (state.cuts ||= []).push(f);
+      if (state.cuts.length > 3) state.cuts.shift();
+      if (!state.cutT) nextCut();
+      if (f.draw && v.drew != null) state.boon = { id: v.drew, color: AB[f.id].color };
+    } else if (f.cast) seatTag(f, (f.seat - v.you + 4) % 4);
+    else {
+      const el = $('fx');
+      el.innerHTML = `${stampHTML(f.id)}<span>${escapeHTML(f.text)}</span>`;
+      el.className = 'fx show';
+      clearTimeout(state.fxT);
+      state.fxT = setTimeout(() => { el.className = 'fx'; }, 2600);
+    }
+    if (state.mode === 'demo') continue;
+    // 同一種異能每局最多說一次台詞
+    const key = v.roundLabel + f.id + f.seat;
+    if (!(state.fxSaid ||= new Set()).has(key)) { state.fxSaid.add(key); say(state.roomInfo.voices[f.seat], f.id, true); }
+  }
+  // 靠異能摸到的那張牌持續發光，直到打出下一張
+  if (state.boon && v.drew !== state.boon.id) state.boon = null;
+  const t = state.boon && $('hand').querySelector('.t.drew');
+  if (t) { t.classList.add('boon'); t.style.setProperty('--c', state.boon.color); }
+}
+function nextCut() {
+  const f = (state.cuts || []).shift(), el = $('cut');
+  if (!f) { state.cutT = null; el.className = 'cut'; el.innerHTML = ''; return; }
+  const a = AB[f.id];
+  el.style.setProperty('--c', a.color);
+  el.className = 'cut';
+  void el.offsetWidth;
+  el.innerHTML = `<div class="band"><i class="ray"></i><b class="seal">${a.seal}</b><div class="tx"><strong>${a.name}</strong><span>${escapeHTML(f.text)}</span></div></div>`;
+  el.className = 'cut show';
+  play('cast');
+  $('ability').classList.toggle('cast', f.seat === state.view.you);
+  state.cutT = setTimeout(() => { $('ability').classList.remove('cast'); nextCut(); }, 1700);
+}
+function seatTag(f, r) {
+  const seat = document.querySelector(`#seats .s${r}`);
+  if (!seat) return;
+  const b = seat.getBoundingClientRect(), a = AB[f.id], el = document.createElement('div');
+  el.className = 'tagfx';
+  el.style.setProperty('--c', a.color);
+  el.innerHTML = `<b>${a.seal}</b><span>${a.name}<em>發動！</em></span>`;
+  $('game').appendChild(el);
+  const w = el.offsetWidth;
+  el.style.left = Math.max(6, Math.min(innerWidth - w - 6, b.left + b.width / 2 - w / 2)) + 'px';
+  el.style.top = b.bottom + 4 + 'px';
+  play('cast2');
+  setTimeout(() => el.remove(), 2000);
 }
 function playSounds(prev, v, room) {
   if (!v) return;

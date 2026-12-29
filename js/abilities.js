@@ -85,10 +85,15 @@ export function active(g, s, id) {
 }
 
 // 訊息：seats 是看得到的人，owner 是使用異能的人
-function fx(g, seats, id, text, owner = seats.length === 1 ? seats[0] : g.ab.ids.indexOf(id)) {
+// cast＝發動異能：本人看到細節，其他人只知道「誰發動了什麼」（薄影是隱匿型，不公開）
+function cast(g, s, id, text, draw = false) {
+  fx(g, [s], id, text, s, { cast: true, draw });
+  if (id !== 'ghost') { g.ab.seq--; fx(g, ALL.filter((x) => x !== s), id, `${g.nameOf(s)} 發動「${AB[id].name}」`, s, { cast: true }); }
+}
+function fx(g, seats, id, text, owner = seats.length === 1 ? seats[0] : g.ab.ids.indexOf(id), more = {}) {
   g.ab.seq++;
   for (const s of seats) {
-    g.ab.fx[s].push({ seq: g.ab.seq, id, text, seat: owner });
+    g.ab.fx[s].push({ seq: g.ab.seq, id, text, seat: owner, ...more });
     if (g.ab.fx[s].length > 4) g.ab.fx[s].shift();
   }
 }
@@ -177,7 +182,7 @@ export function beforeDraw(g, s, rinshan) {
     else pred = (x) => kindOf(x) >= 27 && kindOf(x) <= 30 && c[kindOf(x)] > 0 && c[kindOf(x)] < 3;
     if (pred && pull(g, arr, pred)) {
       ab.energy[s]--;
-      fx(g, [s], id, text);
+      cast(g, s, id, text, true);
       return;
     }
   }
@@ -187,7 +192,7 @@ export function beforeDraw(g, s, rinshan) {
     if (g.rng() >= rate(g, h, T.moonBlock)) continue;
     const u = usefulKinds(g, s);
     if (u.sh !== 1 || !u.set.has(kindOf(arr[0]))) continue;
-    if (pull(g, arr, (x) => !u.set.has(kindOf(x)))) { ab.energy[h]--; fx(g, [h], 'moon', '潮水擋住了某人'); }
+    if (pull(g, arr, (x) => !u.set.has(kindOf(x)))) { ab.energy[h]--; cast(g, h, 'moon', '潮水擋住了對手'); }
     return;
   }
 }
@@ -215,7 +220,7 @@ export function onHandStart(g) {
     if (id === 'north' && g.seatWind(s) === 3) {
       let n = 0;
       for (const k of [27, 30]) if (g.rng() < rate(g, s, 1) * T.northStart / CAP) n += give(g, s, k, 2);
-      if (n) fx(g, ALL, 'north', `${g.nameOf(s)} 位於北家，鬼門之風吹起`, s);
+      if (n) fx(g, ALL, 'north', `${g.nameOf(s)} 位於北家，鬼門之風吹起`, s, { big: true });
     }
     if (id === 'harvest' && isLastHand(g) && !ab.reaped[s]) {
       ab.reaped[s] = true;
@@ -223,7 +228,7 @@ export function onHandStart(g) {
       const want = {};
       for (const k of ab.planted[s].slice(-6)) want[k] = Math.min(3, (want[k] || 0) + 1);
       for (const k in want) n += give(g, s, Number(k), want[k]);
-      if (n) fx(g, ALL, 'harvest', `${g.nameOf(s)} 迎來秋收，種下的牌回到手中`, s);
+      if (n) fx(g, ALL, 'harvest', `${g.nameOf(s)} 迎來秋收，種下的牌回到手中`, s, { big: true });
     }
   }
 }
@@ -302,7 +307,7 @@ export function doSeal(g, s, target) {
   ab.sealing[s] = target;
   ab.sealed[target] = true;
   ab.known[target] = [];
-  fx(g, ALL, 'seal', `${g.nameOf(s)} 封印了 ${g.nameOf(target)} 的「${AB[ab.ids[target]].name}」`, s);
+  fx(g, ALL, 'seal', `${g.nameOf(s)} 封印了 ${g.nameOf(target)} 的「${AB[ab.ids[target]].name}」`, s, { big: true });
   return true;
 }
 

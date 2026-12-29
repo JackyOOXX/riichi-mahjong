@@ -103,6 +103,15 @@ const SOUNDS = {
     tone(ac, out, t, 1047, 0.12, 0.24, 'sine');
     tone(ac, out, t + 0.1, 1319, 0.16, 0.24, 'sine');
   },
+  // 異能發動：自己（上揚的鈴聲）、別家（短一點、輕一點）
+  cast(ac, out, t) {
+    [523, 784, 1047, 1568].forEach((f, i) => tone(ac, out, t + i * 0.055, f, 0.5, 0.17, 'triangle'));
+    tone(ac, out, t, 196, 0.45, 0.3, 'sine');
+    tone(ac, out, t + 0.24, 2093, 0.9, 0.08, 'sine');
+  },
+  cast2(ac, out, t) {
+    [659, 988].forEach((f, i) => tone(ac, out, t + i * 0.07, f, 0.35, 0.13, 'triangle'));
+  },
   // 倒數計時
   tick(ac, out, t) {
     tone(ac, out, t, 1200, 0.035, 0.3, 'square', 0.001);

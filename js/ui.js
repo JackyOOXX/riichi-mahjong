@@ -22,12 +22,12 @@ const PIN = {
   1: [[15, 20, 12, 'big']],
   2: [[15, 10.5, 7, GREEN], [15, 29.5, 7, BLUE]],
   3: [[7.5, 8, 6, BLUE], [15, 20, 6, RED], [22.5, 32, 6, GREEN]],
-  4: [[9, 11, 6, BLUE], [21, 11, 6, GREEN], [9, 29, 6, GREEN], [21, 29, 6, BLUE]],
+  4: [[8.4, 10.5, 5.8, BLUE], [21.6, 10.5, 5.8, GREEN], [8.4, 29.5, 5.8, GREEN], [21.6, 29.5, 5.8, BLUE]],
   5: [[8, 8.5, 5.5, BLUE], [22, 8.5, 5.5, GREEN], [15, 20, 5.5, RED], [8, 31.5, 5.5, GREEN], [22, 31.5, 5.5, BLUE]],
   6: [[9, 7, 5, GREEN], [21, 7, 5, GREEN], [9, 21, 5, RED], [21, 21, 5, RED], [9, 33, 5, RED], [21, 33, 5, RED]],
   7: [[6, 5.5, 4.4, GREEN], [15, 9.5, 4.4, GREEN], [24, 13.5, 4.4, GREEN], [9, 23.5, 4.6, RED], [21, 23.5, 4.6, RED], [9, 34, 4.6, RED], [21, 34, 4.6, RED]],
   8: [[9, 5.5, 4.4, BLUE], [21, 5.5, 4.4, BLUE], [9, 15.2, 4.4, BLUE], [21, 15.2, 4.4, BLUE], [9, 24.8, 4.4, BLUE], [21, 24.8, 4.4, BLUE], [9, 34.5, 4.4, BLUE], [21, 34.5, 4.4, BLUE]],
-  9: [7, 15, 23].flatMap((x) => [[x, 7.5, 4.5, BLUE], [x, 20, 4.5, RED], [x, 32.5, 4.5, GREEN]]),
+  9: [5.6, 15, 24.4].flatMap((x) => [[x, 7, 4.3, BLUE], [x, 20, 4.3, RED], [x, 33, 4.3, GREEN]]),
 };
 const G = GREEN;
 const SOU = {
@@ -37,7 +37,7 @@ const SOU = {
   5: [[8, 10.5, 16.4, G], [22, 10.5, 16.4, G], [15, 20, 16.4, RED], [8, 29.5, 16.4, G], [22, 29.5, 16.4, G]],
   6: [7, 15, 23].flatMap((x) => [[x, 10.5, 16.4, G], [x, 29.5, 16.4, G]]),
   7: [[15, 6.5, 11, RED], ...[7, 15, 23].flatMap((x) => [[x, 20, 11, G], [x, 32.5, 11, G]])],
-  8: [5.5, 11.8, 18.2, 24.5].flatMap((x) => [[x, 10.5, 16.4, G], [x, 29.5, 16.4, G]]),
+  8: [[4.6, 10.5, 16, G], [11.4, 10.5, 16, G, -20], [18.6, 10.5, 16, G, 20], [25.4, 10.5, 16, G], [4.6, 29.5, 16, G], [11.4, 29.5, 16, G, 20], [18.6, 29.5, 16, G, -20], [25.4, 29.5, 16, G]],
   9: [7, 15, 23].flatMap((x) => [[x, 7.5, 11, x === 15 ? RED : G], [x, 20, 11, x === 15 ? RED : G], [x, 32.5, 11, x === 15 ? RED : G]]),
 };
 const feather = (a) => `<g transform="rotate(${a} 14 21)"><path d="M14 20Q9.6 31 14 38.5Q18.4 31 14 20Z" fill="${GREEN}"/><circle cx="14" cy="33.4" r="2" fill="${PAPER}"/><circle cx="14" cy="33.4" r="1.15" fill="${RED}"/></g>`;
@@ -57,7 +57,7 @@ function suitFace(s, n, red) {
     else body = PIN[n].map(([x, y, r, c]) => pin(x, y, r, red ? RED : c)).join('');
   } else {
     if (n === 1) body = BIRD;
-    else body = SOU[n].map(([x, y, h, c]) => stick(x, y, h, red ? RED : c)).join('');
+    else body = SOU[n].map(([x, y, h, c, a]) => (a ? `<g transform="rotate(${a} ${x} ${y})">${stick(x, y, h, c)}</g>` : stick(x, y, h, red ? RED : c))).join('');
   }
   return (faceCache[key] = `<svg class="pip" viewBox="0 0 30 40" preserveAspectRatio="none" aria-hidden="true">${body}</svg>`);
 }
