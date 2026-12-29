@@ -130,6 +130,12 @@ for (let seed = 1; seed <= 60; seed++) {
         const c = kindCounts(g.hands[s].map(kindOf).concat(r.tsumo ? [] : [kindOf(r.winId)]));
         assert.ok(isAgariShape(c, g.melds[s].length), '和牌形狀不合法 seed ' + seed);
       } else stats.draws++;
+      // 攤牌：和牌只亮贏家，流局只亮聽牌的人；其他人的手牌連資料都不能送出
+      for (let you = 0; you < 4; you++) {
+        g.viewFor(you).seats.forEach((x, i) => {
+          if (i !== you) assert.equal(!!x.hand, r.type === 'win' ? r.winner === i : r.tenpai[i], '攤牌規則 seed ' + seed);
+        });
+      }
       stats.riichi += g.riichi.filter(Boolean).length;
       stats.calls += g.melds.flat().filter((m) => m.type !== 'ankan').length;
       stats.kans += g.kanCount;

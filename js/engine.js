@@ -529,7 +529,11 @@ export class Game {
       riichi: abi.seenRiichi(this, s, i),
       wind: this.seatWind(i),
     }));
-    if (reveal) seats.forEach((x, i) => { x.hand = sortIds(this.hands[i]); });
+    // 攤牌照一般規則：和牌只亮贏家，流局只亮聽牌的人，其餘蓋著（資料也不送出）
+    const r = this.result;
+    if (reveal && r) seats.forEach((x, i) => {
+      if (i === s || (r.type === 'win' ? r.winner === i : r.tenpai[i])) x.hand = sortIds(this.hands[i]);
+    });
     let hand = sortIds(this.hands[s]);
     let drew = null;
     if (this.phase === 'play' && this.turn === s && this.justDrew != null && !reveal) {
