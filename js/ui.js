@@ -5,16 +5,18 @@ import { kindOf, isRed, kindName, WIND_NAMES } from './tiles.js';
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 // ---- 筒子／索子圖案（SVG，viewBox 30x40）----
-const BLUE = '#1d4f9c', RED = '#c8102e', GREEN = '#127a3a';
+const BLUE = '#2b4a8f', RED = '#c22f42', GREEN = '#237950';
+const PAPER = '#fffdf6';
 function pin(x, y, r, c) {
-  return `<circle cx="${x}" cy="${y}" r="${r}" fill="${c}"/><circle cx="${x}" cy="${y}" r="${(r * 0.66).toFixed(2)}" fill="#fff"/>`
-    + `<circle cx="${x}" cy="${y}" r="${(r * 0.44).toFixed(2)}" fill="${c}"/><circle cx="${x}" cy="${y}" r="${(r * 0.16).toFixed(2)}" fill="#fff"/>`;
+  const k = (f) => (r * f).toFixed(2);
+  return `<circle cx="${x}" cy="${y}" r="${r}" fill="${c}"/><circle cx="${x}" cy="${y}" r="${k(0.6)}" fill="none" stroke="${PAPER}" stroke-width="${k(0.2)}"/><circle cx="${x}" cy="${y}" r="${k(0.2)}" fill="${PAPER}"/>`;
 }
+// 竹節：兩段竹身、三個節
 function stick(x, y, h, c) {
-  const top = y - h / 2;
-  return `<rect x="${x - 1.9}" y="${top}" width="3.8" height="${h}" rx="1.6" fill="${c}"/>`
-    + `<rect x="${x - 2.4}" y="${y - 0.7}" width="4.8" height="1.4" rx=".6" fill="${c}" opacity=".75"/>`
-    + `<rect x="${x - 0.5}" y="${top + 1.2}" width="1" height="${h - 2.4}" fill="#fff" opacity=".45"/>`;
+  const t = y - h / 2, b = y + h / 2, n = 2.1, w = 1.35;
+  const seg = (p, q) => `M${x - n} ${p}C${x - w} ${p + 1.8} ${x - w} ${q - 1.8} ${x - n} ${q}H${x + n}C${x + w} ${q - 1.8} ${x + w} ${p + 1.8} ${x + n} ${p}Z`;
+  return `<path d="${seg(t + 0.4, y)}${seg(y, b - 0.4)}" fill="${c}" stroke="${c}" stroke-width=".7" stroke-linejoin="round"/>`
+    + `<path d="M${x - 1.5} ${y}H${x + 1.5}" stroke="${PAPER}" stroke-width=".7" stroke-linecap="round"/><path d="M${x} ${t + 2}V${y - 1.7}M${x} ${y + 1.7}V${b - 2}" stroke="${PAPER}" stroke-width=".6" stroke-linecap="round" opacity=".6"/>`;
 }
 const PIN = {
   1: [[15, 20, 12, 'big']],
@@ -29,32 +31,35 @@ const PIN = {
 };
 const G = GREEN;
 const SOU = {
-  2: [[15, 10.5, 12, G], [15, 29.5, 12, G]],
-  3: [[15, 10.5, 12, G], [9, 29.5, 12, G], [21, 29.5, 12, G]],
-  4: [[9, 10.5, 12, G], [21, 10.5, 12, G], [9, 29.5, 12, G], [21, 29.5, 12, G]],
-  5: [[8, 10.5, 12, G], [22, 10.5, 12, G], [15, 20, 12, RED], [8, 29.5, 12, G], [22, 29.5, 12, G]],
-  6: [7, 15, 23].flatMap((x) => [[x, 10.5, 12, G], [x, 29.5, 12, G]]),
-  7: [[15, 6.5, 9.5, RED], ...[7, 15, 23].flatMap((x) => [[x, 20, 9.5, G], [x, 32.5, 9.5, G]])],
-  8: [5.5, 11.8, 18.2, 24.5].flatMap((x) => [[x, 10.5, 12, G], [x, 29.5, 12, G]]),
-  9: [7, 15, 23].flatMap((x) => [[x, 7.5, 9.5, x === 15 ? RED : G], [x, 20, 9.5, x === 15 ? RED : G], [x, 32.5, 9.5, x === 15 ? RED : G]]),
+  2: [[15, 10.5, 16.4, G], [15, 29.5, 16.4, G]],
+  3: [[15, 10.5, 16.4, G], [9, 29.5, 16.4, G], [21, 29.5, 16.4, G]],
+  4: [[9, 10.5, 16.4, G], [21, 10.5, 16.4, G], [9, 29.5, 16.4, G], [21, 29.5, 16.4, G]],
+  5: [[8, 10.5, 16.4, G], [22, 10.5, 16.4, G], [15, 20, 16.4, RED], [8, 29.5, 16.4, G], [22, 29.5, 16.4, G]],
+  6: [7, 15, 23].flatMap((x) => [[x, 10.5, 16.4, G], [x, 29.5, 16.4, G]]),
+  7: [[15, 6.5, 11, RED], ...[7, 15, 23].flatMap((x) => [[x, 20, 11, G], [x, 32.5, 11, G]])],
+  8: [5.5, 11.8, 18.2, 24.5].flatMap((x) => [[x, 10.5, 16.4, G], [x, 29.5, 16.4, G]]),
+  9: [7, 15, 23].flatMap((x) => [[x, 7.5, 11, x === 15 ? RED : G], [x, 20, 11, x === 15 ? RED : G], [x, 32.5, 11, x === 15 ? RED : G]]),
 };
-const BIRD = `<ellipse cx="14" cy="23" rx="7.5" ry="9" fill="${GREEN}"/><path d="M8 28 L2 37 L10 32 Z M20 28 L27 37 L18 32 Z M14 30 L14 39 L17 31 Z" fill="${GREEN}"/>`
-  + `<circle cx="17" cy="11" r="4.6" fill="${RED}"/><path d="M21 10 L27 12 L21 13 Z" fill="#d89b1c"/><circle cx="18" cy="10" r="1" fill="#fff"/>`
-  + `<path d="M9 19 Q14 26 19 19" stroke="#fff" stroke-width="1.2" fill="none" opacity=".7"/><path d="M8 24 Q14 31 20 24" stroke="#fff" stroke-width="1.2" fill="none" opacity=".7"/>`;
+const feather = (a) => `<g transform="rotate(${a} 14 21)"><path d="M14 20Q9.6 31 14 38.5Q18.4 31 14 20Z" fill="${GREEN}"/><circle cx="14" cy="33.4" r="2" fill="${PAPER}"/><circle cx="14" cy="33.4" r="1.15" fill="${RED}"/></g>`;
+const BIRD = feather(34) + feather(-34) + feather(0)
+  + `<path d="M18.5 7.5Q24 15 19.5 22Q15 28 9.5 23Q5.5 18.5 9 14Q13 12.5 15 7.5Z" fill="${GREEN}"/>`
+  + `<path d="M9.6 17.2Q13 21.5 18 17.6M9.6 20.6Q13.4 24.6 17.6 21" stroke="${PAPER}" stroke-width="1.1" fill="none" stroke-linecap="round" opacity=".85"/>`
+  + `<circle cx="17.6" cy="7.6" r="3.9" fill="${GREEN}"/><path d="M20.9 6.4L25.6 8.4L20.7 9.6Z" fill="#d79a35"/><circle cx="18.6" cy="7" r=".95" fill="${PAPER}"/>`
+  + `<path d="M16.6 4.2Q14.6 1.6 12.6 2.2M17.8 3.8Q17.6 1 15.8 .6" stroke="${RED}" stroke-width="1.3" fill="none" stroke-linecap="round"/>`;
 const faceCache = {};
 function suitFace(s, n, red) {
   const key = s + '' + n + (red ? 'r' : '');
   if (faceCache[key]) return faceCache[key];
   let body = '';
   if (s === 1) {
-    if (n === 1) body = `<circle cx="15" cy="20" r="13" fill="${GREEN}"/><circle cx="15" cy="20" r="10.5" fill="#fff"/><circle cx="15" cy="20" r="8.5" fill="${RED}"/>`
+    if (n === 1) body = `<circle cx="15" cy="20" r="13" fill="${GREEN}"/><circle cx="15" cy="20" r="10.5" fill="${PAPER}"/><circle cx="15" cy="20" r="8.5" fill="${RED}"/>`
       + `<circle cx="15" cy="20" r="5.5" fill="#fff"/><circle cx="15" cy="20" r="3.6" fill="${BLUE}"/><circle cx="15" cy="20" r="1.4" fill="#fff"/>`;
     else body = PIN[n].map(([x, y, r, c]) => pin(x, y, r, red ? RED : c)).join('');
   } else {
     if (n === 1) body = BIRD;
     else body = SOU[n].map(([x, y, h, c]) => stick(x, y, h, red ? RED : c)).join('');
   }
-  return (faceCache[key] = `<svg class="pip" viewBox="0 0 30 40" aria-hidden="true">${body}</svg>`);
+  return (faceCache[key] = `<svg class="pip" viewBox="0 0 30 40" preserveAspectRatio="none" aria-hidden="true">${body}</svg>`);
 }
 
 export function tileHTML(id, cls = '') {
@@ -83,7 +88,8 @@ function meldHTML(m, owner) {
   const pos = rel === 3 ? 0 : rel === 2 ? 1 : others.length;
   const parts = others.map((id) => tileHTML(id));
   let called = tileHTML(m.called, 'side');
-  if (m.type === 'kakan') called += tileHTML(m.tiles[3], 'side');
+  // 加槓：第四張疊在橫牌的內側，不另外佔一格
+  if (m.type === 'kakan') called = `<div class="kk">${tileHTML(m.tiles[3], 'side add')}${called}</div>`;
   parts.splice(pos, 0, called);
   return `<div class="meld">${parts.join('')}</div>`;
 }
@@ -126,7 +132,7 @@ export function renderWalls(el, v) {
   const mw = [0, 1, 2, 3].map((r) => {
     const m = v.seats[(v.you + r) % 4].melds;
     const n = m.reduce((a, x) => a + (x.type === 'kakan' ? 3 : x.tiles.length) + (x.type === 'ankan' ? 0 : 0.37), 0);
-    return m.length ? (n + m.length * 0.25) * (m.length > 3 ? 0.86 : 1) : 0;
+    return m.length ? (n + m.length * 0.25) * (m.length > 2 ? 0.86 : 1) : 0;
   });
   const low = (r, i) => (r > 0 && mw[r] && 7.1 - i > 11.6 - mw[r] - 0.4) || (mw[(r + 3) % 4] && r !== 1 && 6.1 - i < -6.4);
   const key = h.join('') + mw.join();
@@ -140,7 +146,7 @@ export function renderWalls(el, v) {
       let j = i;
       const lo = low(r, i);
       while (j < 17 && h[si * 17 + j] === v0 && !low(r, j) === !lo) j++;
-      if (v0) inner += box(lo ? 'wl n1 low' : `wl n${v0}`, 7.1 - j, 8.85, j - i, 1.37, lo ? 0.12 : 0.84 * v0);
+      if (v0) inner += box(lo ? 'wl n1 low' : `wl n${v0}`, 7.1 - j, r === 0 ? 9.35 : 8.85, j - i, 1.37, lo ? 0.12 : 0.84 * v0);
       i = j;
     }
     html += `<div class="side3" style="transform:rotate(${-90 * r}deg)">${inner}</div>`;
@@ -164,11 +170,11 @@ export function renderBoard(el, seatsEl, infoEl, v, room) {
     let hand = '';
     if (r !== 0) {
       if (st.hand) hand = `<div class="open${st.melds.length < 2 ? ' few' : ''}">${st.hand.map((id) => tileHTML(id, v.result && v.result.winner === s && v.result.winId === id ? 'last' : '')).join('')}</div>`;
-      else hand = box('hd', -9.4, 10.75, st.handCount, 0.84, 1.37);
+      else hand = `<div class="hs">${'<i></i>'.repeat(st.handCount)}</div>`;
     }
     html += `<div class="quad q${r}${flag}" style="transform:rotate(${-90 * r}deg)">
       <div class="stick"></div><div class="river">${river}</div>${hand}
-      ${r ? `<div class="melds${st.melds.length > 3 ? ' many' : ''}">${meldsHTML(st, s)}</div>` : ''}</div>`;
+      ${r ? `<div class="melds${st.melds.length > 2 ? ' many' : ''}">${meldsHTML(st, s)}</div>` : ''}</div>`;
     screens += `<div class="scr${flag}" style="transform:rotate(${-90 * r}deg)"><div><span class="w ${st.wind === 0 ? 'dealer' : ''}">${WIND_NAMES[st.wind]}</span>${ledHTML(v.points[s], 5)}</div></div>`;
     const ab = v.ab && v.ab.seats[s];
     const tag = room.kinds[s] === 'bot' ? '<small>電腦</small>' : room.autos && room.autos[s] ? '<small>託管</small>' : '';

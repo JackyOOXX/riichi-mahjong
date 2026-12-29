@@ -53,9 +53,6 @@ h1 small { color: var(--ink2); opacity: 1; }
 .weak { color: #9b4f60; }
 
 /* 牌 */
-.t { background: linear-gradient(#fffefb, #f8f0e3); color: #3f3947; font-family: Kai, "Noto Serif TC", serif;
-  box-shadow: 0 calc(var(--w) * .07) 0 #e3b8bd, 0 calc(var(--w) * .1) calc(var(--w) * .14) rgba(80, 70, 80, .28); }
-.t.back { background: linear-gradient(135deg, #f3c3cb, #e3a0ad); box-shadow: 0 calc(var(--w) * .07) 0 #fff6ea, 0 calc(var(--w) * .1) calc(var(--w) * .14) rgba(80, 70, 80, .28); }
 .t.last { outline-color: #f2a65a; }
 /* 浮動提示 */
 .toast { font-family: Kai, serif; color: #b9566d; text-shadow: 0 0 3px #fff, 0 0 3px #fff, 0 0 5px #fff, 0 0 14px #fff; }

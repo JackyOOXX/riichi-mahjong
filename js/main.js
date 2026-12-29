@@ -300,27 +300,25 @@ function fitBoard() {
   const g = $('game'), side = g.classList.contains('with-ai') && innerWidth > 900 ? 284 : 0;
   const W = innerWidth - side, H = innerHeight, land = W > H * 1.1;
   g.classList.toggle('land', land); g.classList.toggle('port', !land);
-  const B = land ? Math.min(H * 1.07, W * 0.64) : Math.min(W * 0.985, (H - 290) * 1.05);
+  const B = land ? Math.min(H * 0.99, W * 0.64) : Math.min(W * 0.985, (H - 290) * 1.05);
   // 桌邊空間不夠放完整名牌時，省掉「電腦」標示，把位置留給名字
   g.classList.toggle('tight', land && W / 2 - B * 0.62 < 150);
   const st = g.style;
   // 手牌：直向時依張數撐滿寬度，鳴牌後剩下的牌會變大
   const n = Math.max(8, $('hand').querySelectorAll('.tiles .t').length);
   const real = $('hand').querySelectorAll('.tiles .t').length;
-  const hw = land ? Math.min(W * 0.051, H * 0.092, 74) : Math.min((W - 14 - n) / (n + 0.25), 42);
-  // 自己的副露：副露越多縮得越小，永遠不超出畫面
+  // 自己的副露：永遠不超出畫面。直向時跟手牌同一列，整列撐滿寬度
   const M = $('hand').querySelectorAll('.mymelds .meld').length;
-  const units = $('hand').querySelectorAll('.mymelds .t').length + $('hand').querySelectorAll('.mymelds .t.side').length * 0.37;
-  let mw = hw * (land ? 0.68 : 0.85);
-  if (M) {
-    const room = (land ? W - 32 - (real + 0.7) * (hw + 1) : W - 16) - (M - 1) * 6;
-    mw = Math.min(mw, room / units);
-  }
+  const units = $('hand').querySelectorAll('.mymelds .t:not(.add)').length + $('hand').querySelectorAll('.mymelds .t.side:not(.add)').length * 0.4;
+  const hw = land ? Math.min(W * 0.051, H * 0.092, 74)
+    : M ? Math.min((W - 24 - real - M * 4) / (real + 0.65 + units * 0.8), 42) : Math.min((W - 14 - n) / (n + 0.25), 42);
+  let mw = hw * (land ? 0.68 : 0.8);
+  if (M && land) mw = Math.min(mw, (W - 32 - (real + 0.7) * (hw + 1) - (M - 1) * 6) / units);
   st.setProperty('--hw', hw.toFixed(2) + 'px');
   st.setProperty('--mw', Math.max(12, mw).toFixed(2) + 'px');
   // 直向用固定的預留高度，按鈕出現或消失時桌子不會上下跳
-  const top = 128, me = land ? $('me').offsetHeight : 160 + hw * 1.37 + H * 0.03;
-  const cy = land ? Math.max(B * 0.425, (H - me) * 0.5) : Math.max(top + B * 0.56, H - me - B * 0.57 - Math.max(8, (H - me - top - B * 1.13) * 0.35));
+  const top = 128, me = land ? $('me').offsetHeight : 160 + hw * 1.4 + H * 0.03;
+  const cy = land ? Math.max(B * 0.466, (H - me) * 0.5) : Math.max(top + B * 0.58, H - me - B * 0.57 - Math.max(8, (H - me - top - B * 1.13) * 0.35));
   st.setProperty('--B', B.toFixed(1) + 'px');
   st.setProperty('--W', W + 'px');
   st.setProperty('--cy', cy.toFixed(1) + 'px');

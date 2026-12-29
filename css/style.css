@@ -39,34 +39,33 @@ h2 { font-size: 17px; margin: 0 0 10px; }
 .seats .empty { color: #6b8; font-style: italic; }
 
 /* ---------- 牌 ---------- */
+/* --r 直放時的長寬比，--rs 橫放時的長寬比（桌上會依視角調整，讓看起來都一樣長） */
 .t {
-  --w: 30px;
+  --w: 30px; --r: 1.4; --rs: 1.4;
   position: relative; display: inline-flex; flex-direction: column; align-items: center; justify-content: center;
-  width: var(--w); height: calc(var(--w) * 1.37); flex: none;
-  background: linear-gradient(#fffef8, #ece4cf);
-  border-radius: calc(var(--w) * .13);
-  box-shadow: 0 calc(var(--w) * .07) 0 #b59f6e, 0 calc(var(--w) * .1) calc(var(--w) * .12) rgba(0,0,0,.35);
-  font-family: "Noto Serif TC", "PMingLiU", "MingLiU", "Songti TC", serif; font-weight: 700;
-  line-height: 1; color: #222; user-select: none;
+  width: var(--w); height: calc(var(--w) * var(--r)); flex: none;
+  background: linear-gradient(160deg, #fffefa, #f8f1e3);
+  border-radius: calc(var(--w) * .16);
+  box-shadow: inset 0 0 0 .6px rgba(126, 104, 88, .32), inset 0 calc(var(--w) * -.05) calc(var(--w) * .06) rgba(150, 122, 92, .22), 0 calc(var(--w) * .07) 0 #7fb0a0, 0 calc(var(--w) * .11) calc(var(--w) * .14) rgba(0,0,0,.3);
+  font-family: Kai, "Noto Serif TC", "PMingLiU", serif; font-weight: 700;
+  line-height: 1; color: #2b2a38; user-select: none;
   margin-bottom: calc(var(--w) * .1);
 }
-.t .a { font-size: calc(var(--w) * .56); }
-.t .b { font-size: calc(var(--w) * .44); margin-top: calc(var(--w) * .06); }
-.t .h { font-size: calc(var(--w) * .78); }
-.t.m .b { color: #c0392b; }
-.t.p .a { color: #1d5aa6; } .t.p .b { color: #1d5aa6; }
-.t.s .a { color: #17803d; } .t.s .b { color: #17803d; }
-.t.red .a { color: #e0001b; }
-.t .pip { width: 86%; height: 86%; display: block; }
-.t.wind .h { color: #1b2a49; }
-.t.z6 .h { color: #17803d; }
-.t.z7 .h { color: #c0392b; }
-.t.z5 .h { width: 60%; height: 64%; border: calc(var(--w) * .07) solid #3f6fb5; border-radius: 3px; }
-.t.back { background: linear-gradient(135deg, #e3a43a, #c27a15); box-shadow: 0 calc(var(--w) * .07) 0 #f4ead2, 0 calc(var(--w) * .1) calc(var(--w) * .12) rgba(0,0,0,.35); }
-.t .in { display: flex; flex-direction: column; align-items: center; justify-content: center; flex: none; width: var(--w); height: calc(var(--w) * 1.37); }
+.t .in { display: flex; flex-direction: column; align-items: center; justify-content: center; flex: none; width: var(--w); height: calc(var(--w) * 1.4); transform: scaleY(calc(var(--r) / 1.4)); }
+.t .a { font-size: calc(var(--w) * .64); }
+.t .b { font-size: calc(var(--w) * .62); margin-top: calc(var(--w) * -.02); }
+.t .h { font-size: calc(var(--w) * .92); }
+.t.m .b { color: #c22f42; }
+.t.red .a { color: #d8152f; }
+.t .pip { width: 84%; height: 84%; display: block; }
+.t.wind .h { color: #26396e; }
+.t.z6 .h { color: #237950; }
+.t.z7 .h { color: #c22f42; }
+.t.z5 .h { width: 62%; height: 68%; border: calc(var(--w) * .055) solid #5d83bd; border-radius: calc(var(--w) * .09); }
+.t.back { background: linear-gradient(160deg, #a5cfc0, #7fb0a0); box-shadow: inset 0 0 0 .6px rgba(40, 84, 74, .4), 0 calc(var(--w) * .07) 0 #f4ead8, 0 calc(var(--w) * .11) calc(var(--w) * .14) rgba(0,0,0,.3); }
 /* 橫放的牌：外框直接是橫的，只轉牌面 */
-.t.side { width: calc(var(--w) * 1.37); height: var(--w); }
-.t.side .in { transform: rotate(90deg); }
+.t.side { width: calc(var(--w) * var(--rs)); height: var(--w); }
+.t.side .in { transform: rotate(90deg) scaleY(calc(var(--rs) / 1.4)); }
 .t.ghost { opacity: .35; }
 .t.last { outline: calc(var(--w) * .08) solid #ffd84d; outline-offset: 1px; }
 .t.claimed { outline: calc(var(--w) * .1) solid #ff5c5c; }
@@ -84,7 +83,7 @@ h2 { font-size: 17px; margin: 0 0 10px; }
 .modal .box { background: #163a2c; border: 1px solid #c8952c; border-radius: 14px; padding: 16px 18px; max-width: 620px; width: 100%; max-height: 92dvh; overflow: auto; }
 .modal h2 { font-size: 24px; margin: 0 0 10px; color: #ffd84d; }
 .modal .wh { display: flex; flex-wrap: wrap; gap: 1px; align-items: flex-end; margin: 8px 0; }
-.modal .wh .t { --w: min(5.6vw, 34px); }
+.modal .wh .t { --w: min(5.2vw, 34px); }
 .modal .wh .gap { width: 10px; }
 .modal table { width: 100%; border-collapse: collapse; margin: 8px 0; }
 .modal td { padding: 3px 6px; border-bottom: 1px solid #2c5a46; }

@@ -17,6 +17,7 @@
 - 背景音樂：ACE-Step 本機產生的原創曲（`tools/make_bgm.py`）。
 - 字型：Zen Maru Gothic、LXGW WenKai TC（皆 OFL），只含用到的字；改了文字要重跑 `tools/make_fonts.py`。
 - 牌桌：立體電動麻將桌，全部用 CSS 3D 畫（`css/table.css`，尺寸由 `js/main.js` 的 `fitBoard` 計算）；每局開始播一次擲骰與升牌山（`dealAnim`，骰子僅為裝飾）。
+- 樣式在 `css/` 修改，改完要跑 `python tools/build.py`：樣式會寫進 `index.html`，程式檔加上版本碼，避免手機只載到一半或新舊混用。
 - 主視覺與紋樣：`tools/make_art.py` 產生的 SVG。
 
 ## 規則
